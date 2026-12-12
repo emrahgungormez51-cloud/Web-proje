@@ -446,7 +446,7 @@ export class CafeInterior {
       }
     } else if (c.state === 'eating') {
       c.wait -= dt;
-      c.mesh.position.y = 0.015 + Math.sin(performance.now() * 0.004) * 0.012;
+      c.mesh.position.y = -0.3 + Math.sin(performance.now() * 0.004) * 0.012;
       c.arms[0].rotation.x = -0.7 + Math.sin(performance.now() * 0.006) * 0.12;
       c.arms[1].rotation.x = -0.7 + Math.sin(performance.now() * 0.006 + 1) * 0.12;
       if (c.wait <= 0) {
