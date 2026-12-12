@@ -296,6 +296,7 @@ export class BusinessManager {
 
   closeDecorPanel() {
     if (this.decorPanel) this.decorPanel.style.display = 'none';
+    if (this.staffPanel) this.staffPanel.style.display = 'none';
     this.decorSelection = null;
   }
 
