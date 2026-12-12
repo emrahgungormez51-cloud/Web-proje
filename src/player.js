@@ -41,6 +41,20 @@ export class Player {
       new THREE.MeshLambertMaterial({ color: 0x16181c }));
     this.gun.position.set(0.33, 1.32, 0.26);
     g.add(torso, head, this.legL, this.legR, this.armL, this.armR, this.gun);
+    const dark = new THREE.MeshLambertMaterial({ color: 0x20262c });
+    const skin = new THREE.MeshLambertMaterial({ color: 0xd9a98c });
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.16, 8), skin);
+    neck.position.y = 1.42; g.add(neck);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.178, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), dark);
+    hair.position.set(0, 1.66, -0.015); g.add(hair);
+    for (const x of [-0.06, 0.06]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), dark);
+      eye.position.set(x, 1.57, 0.16); g.add(eye);
+    }
+    for (const x of [-0.12, 0.12]) {
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.13, 0.3), dark);
+      shoe.position.set(x, 0.07, 0.06); g.add(shoe);
+    }
     g.position.copy(this.pos);
     this.mesh = g;
     this.world.scene.add(g);
