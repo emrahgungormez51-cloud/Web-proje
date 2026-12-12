@@ -288,23 +288,39 @@ export class CafeInterior {
   getPlacement(itemId, rotation = 0) {
     const item = DECOR_CATALOG.find((entry) => entry.id === itemId);
     if (!item) return { ok: false, reason: 'Bilinmeyen eşya.' };
+    const p = this.world.player.pos;
     const heading = this.world.player.heading;
-    const x = this.world.player.pos.x + Math.sin(heading) * 2.35;
-    const z = this.world.player.pos.z + Math.cos(heading) * 2.35;
-    if (x < -5.7 || x > 5.7 || z < -7.4 || z > 6.6) return { ok: false, reason: 'Eşya duvara veya girişe çok yakın.' };
-    if (Math.abs(x) < 3.0 + item.radius && Math.abs(z + 2.15) < 1.05 + item.radius) {
-      return { ok: false, reason: 'Kasa tezgâhının önünü kapatamazsın.' };
-    }
-    if (Math.abs(x + 5.8) < 0.95 + item.radius && Math.abs(z + 0.6) < 0.65 + item.radius) {
-      return { ok: false, reason: 'Depo rafının önünü kapatamazsın.' };
-    }
-    for (const placed of this.record.decorations || []) {
-      const other = DECOR_CATALOG.find((entry) => entry.id === placed.itemId);
-      if (Math.hypot(x - placed.x, z - placed.z) < item.radius + (other?.radius || 0.5) + 0.2) {
-        return { ok: false, reason: 'Bu konumda başka bir eşya var.' };
+    const cameraHeading = this.world.player.camYaw + Math.PI;
+    const directions = [heading, cameraHeading, heading + Math.PI / 2, heading - Math.PI / 2,
+      heading + Math.PI, 0, Math.PI / 2, Math.PI, Math.PI * 1.5];
+    const candidates = [];
+    for (const angle of directions) {
+      for (const distance of [1.55, 2.05, 2.55, 3.05]) {
+        candidates.push({ x: p.x + Math.sin(angle) * distance, z: p.z + Math.cos(angle) * distance });
       }
     }
-    return { ok: true, x, z, rotation: ((rotation % 4) + 4) % 4 * Math.PI / 2 };
+    const occupied = (x, z) => {
+      if (x < -5.7 + item.radius * 0.35 || x > 5.7 - item.radius * 0.35 ||
+          z < -7.4 + item.radius * 0.35 || z > 6.6 - item.radius * 0.35) return 'Eşya duvara veya girişe çok yakın.';
+      if (Math.abs(x) < 3.0 + item.radius * 0.7 && Math.abs(z + 2.15) < 1.05 + item.radius * 0.7)
+        return 'Kasa tezgâhının önünü kapatamazsın.';
+      if (Math.abs(x + 5.8) < 0.95 + item.radius * 0.7 && Math.abs(z + 0.6) < 0.65 + item.radius * 0.7)
+        return 'Depo rafının önünü kapatamazsın.';
+      for (const [tx, tz] of [[4.1, -5.8], [4.1, 0.4]]) {
+        if (Math.hypot(x - tx, z - tz) < item.radius + 1.15) return 'Mevcut masa ve sandalyelerin alanı dolu.';
+      }
+      for (const placed of this.record.decorations || []) {
+        const other = DECOR_CATALOG.find((entry) => entry.id === placed.itemId);
+        if (Math.hypot(x - placed.x, z - placed.z) < item.radius + (other?.radius || 0.5) + 0.2)
+          return 'Bu konumda başka bir eşya var.';
+      }
+      return '';
+    };
+    for (const candidate of candidates) {
+      const reason = occupied(candidate.x, candidate.z);
+      if (!reason) return { ok: true, ...candidate, rotation: ((rotation % 4) + 4) % 4 * Math.PI / 2 };
+    }
+    return { ok: false, reason: 'Yakınında boş alan bulunamadı. Biraz daha açık bir yere geç.' };
   }
 
   addDecoration(item) {
@@ -370,6 +386,11 @@ export class CafeInterior {
 
   update(dt) {
     if (this.closed) return;
+    for (const staff of this.staffMeshes || []) {
+      staff.phase += dt * 1.5;
+      staff.arms[0].rotation.x = Math.sin(staff.phase) * 0.12 - 0.12;
+      staff.arms[1].rotation.x = Math.sin(staff.phase + 1.2) * 0.12 - 0.12;
+    }
     if (!this.customer) {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
@@ -380,11 +401,6 @@ export class CafeInterior {
       return;
     }
     const c = this.customer;
-    for (const staff of this.staffMeshes || []) {
-      staff.phase += dt * 1.5;
-      staff.arms[0].rotation.x = Math.sin(staff.phase) * 0.12 - 0.12;
-      staff.arms[1].rotation.x = Math.sin(staff.phase + 1.2) * 0.12 - 0.12;
-    }
     const moveTo = (target, speed) => {
       const dx = target.x - c.mesh.position.x;
       const dz = target.z - c.mesh.position.z;
