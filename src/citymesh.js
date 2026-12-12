@@ -39,9 +39,13 @@ export function buildCityMeshes(city) {
     map: makeSidewalkTexture(), color: 0xffffff, transparent: false,
   });
   const sidewalkMesh = new THREE.InstancedMesh(sidewalkGeo, sidewalkMat, city.sidewalkTiles.length);
+  const sidewalkMatrix = new THREE.Matrix4();
+  const sidewalkPosition = new THREE.Vector3();
+  const sidewalkRotation = new THREE.Quaternion();
+  const sidewalkScale = new THREE.Vector3(1, 1, 1);
   city.sidewalkTiles.forEach(([tx, tz], i) => {
-    m4.compose(p.set((tx + 0.5) * TILE, 0.025, (tz + 0.5) * TILE), q.identity(), one);
-    sidewalkMesh.setMatrixAt(i, m4);
+    sidewalkMatrix.compose(sidewalkPosition.set((tx + 0.5) * TILE, 0.025, (tz + 0.5) * TILE), sidewalkRotation, sidewalkScale);
+    sidewalkMesh.setMatrixAt(i, sidewalkMatrix);
   });
   sidewalkMesh.receiveShadow = true;
   group.add(sidewalkMesh);
@@ -59,8 +63,8 @@ export function buildCityMeshes(city) {
   const curbMat = new THREE.MeshLambertMaterial({ color: 0xb6b7b4 });
   const curbMesh = new THREE.InstancedMesh(curbGeo, curbMat, curbs.length);
   curbs.forEach(([x, z, w, d], i) => {
-    m4.compose(p.set(x, 0.09, z), q.identity(), s.set(w, 1, d));
-    curbMesh.setMatrixAt(i, m4);
+    sidewalkMatrix.compose(sidewalkPosition.set(x, 0.09, z), sidewalkRotation, sidewalkScale.set(w, 1, d));
+    curbMesh.setMatrixAt(i, sidewalkMatrix);
   });
   curbMesh.receiveShadow = true;
   group.add(curbMesh);
