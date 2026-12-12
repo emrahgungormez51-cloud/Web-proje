@@ -1,6 +1,8 @@
 extends CharacterBody3D
 class_name CityTycoonPlayer
 
+const CHARACTER_SCENE := "res://assets/kenney/packs/mini-characters/character-male-a.glb"
+
 @export var walk_speed := 5.0
 @export var sprint_speed := 8.0
 @export var acceleration := 18.0
@@ -8,9 +10,9 @@ class_name CityTycoonPlayer
 
 var camera_pivot: Node3D
 var camera: Camera3D
-var visual: MeshInstance3D
 var yaw := 0.0
 var pitch := -0.18
+var character_visual: Node3D
 
 func _ready() -> void:
 	_build_character()
@@ -18,22 +20,33 @@ func _ready() -> void:
 
 func _build_character() -> void:
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.38
-	capsule.height = 1.8
+	capsule.radius = 0.34
+	capsule.height = 1.75
 	var collider := CollisionShape3D.new()
 	collider.shape = capsule
-	collider.position.y = 0.9
+	collider.position.y = 0.88
 	add_child(collider)
-	visual = MeshInstance3D.new()
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = 0.34
-	body_mesh.height = 1.72
-	visual.mesh = body_mesh
-	visual.position.y = 0.9
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.22, 0.34, 0.48)
-	visual.material_override = skin
-	add_child(visual)
+
+	var character_pack := load(CHARACTER_SCENE) as PackedScene
+	if character_pack != null:
+		character_visual = character_pack.instantiate() as Node3D
+		character_visual.name = "KenneyPlayerCharacter"
+		character_visual.position.y = 0.0
+		character_visual.scale = Vector3.ONE
+		add_child(character_visual)
+	else:
+		push_error("Player character model could not be loaded: " + CHARACTER_SCENE)
+		var fallback := MeshInstance3D.new()
+		var body_mesh := CapsuleMesh.new()
+		body_mesh.radius = 0.34
+		body_mesh.height = 1.72
+		fallback.mesh = body_mesh
+		fallback.position.y = 0.9
+		var skin := StandardMaterial3D.new()
+		skin.albedo_color = Color(0.08, 0.55, 0.52)
+		fallback.material_override = skin
+		add_child(fallback)
+
 	camera_pivot = Node3D.new()
 	camera_pivot.position.y = 1.55
 	add_child(camera_pivot)
