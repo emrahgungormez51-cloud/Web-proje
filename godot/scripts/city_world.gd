@@ -222,7 +222,7 @@ func _spawn_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "Player"
 	player.set_script(player_script)
-	player.position = Vector3(0.0, 1.2, 0.0)
+	player.position = Vector3(-6.5, 1.2, 18.0)
 	add_child(player)
 
 func get_player() -> CharacterBody3D:
