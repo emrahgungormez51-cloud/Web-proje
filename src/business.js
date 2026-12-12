@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAFE, DECOR_CATALOG, canAfford, createBusinessRecord, propertyTerms, purchaseDecoration, refundLastDecoration } from './business-model.js';
+import { CAFE, DECOR_CATALOG, canAfford, createBusinessRecord, propertyTerms, purchaseDecoration, refundLastDecoration, hireEmployee, fireEmployee, STAFF } from './business-model.js';
 import { CafeInterior } from './interior.js';
 
 const SAVE_KEY = 'city-tycoon-save-v1';
@@ -19,6 +19,7 @@ export class BusinessManager {
     this.createSigns();
     this.createOfferDialog();
     this.createDecorPanel();
+    this.createStaffPanel();
     this.decorSelection = null;
     this.decorRotation = 0;
     this.restoreSave();
@@ -203,6 +204,328 @@ export class BusinessManager {
     this.decorPanel.querySelector('#ct-place').addEventListener('click', () => this.placeSelectedDecoration());
     this.decorPanel.querySelector('#ct-undo').addEventListener('click', () => this.removeLastDecoration());
     this.decorPanel.querySelector('#ct-decor-close').addEventListener('click', () => this.closeDecorPanel());
+  }
+
+  createStaffPanel() {
+    const style = document.createElement('style');
+    style.textContent = `
+      #ct-staff{position:fixed;z-index:46;left:50%;top:50%;transform:translate(-50%,-50%);
+        width:min(420px,calc(100vw - 28px));display:none;flex-direction:column;gap:12px;
+        padding:18px;border:1px solid #d8ad5e88;border-radius:14px;
+        background:rgba(16,23,28,.98);color:#f6f1e7;font:14px system-ui,sans-serif;
+        box-shadow:0 16px 54px #000b}
+      #ct-staff h3{margin:0;color:#f1c36f;font-size:20px}
+      #ct-staff p{margin:0;color:#c1cbd0;line-height:1.5}
+      #ct-staff .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+      #ct-staff button{border:1px solid #ffffff2b;border-radius:9px;padding:12px;
+        background:#293840;color:#fff;font-weight:700}
+      #ct-staff #ct-hire{background:#b9873c;color:#182027}
+      #ct-staff #ct-staff-close{grid-column:1/-1;background:#3b464c}
+    `;
+    document.head.appendChild(style);
+    this.staffPanel = document.createElement('section');
+    this.staffPanel.id = 'ct-staff';
+    this.staffPanel.innerHTML = `
+      <h3>PERSONEL YÖNETİMİ</h3>
+      <p id="ct-staff-info"></p>
+      <p>Çalışan kasada sipariş alır, müşteriyi masaya yönlendirir ve ödeme işlemini tamamlar. İşe alım bedeli: ${STAFF.hireCost}.</p>
+      <div class="actions">
+        <button type="button" id="ct-hire">Personel işe al</button>
+        <button type="button" id="ct-fire">Personeli işten çıkar</button>
+        <button type="button" id="ct-staff-close">Kapat</button>
+      </div>`;
+    document.body.appendChild(this.staffPanel);
+    this.staffPanel.querySelector('#ct-hire').addEventListener('click', () => this.hireStaff());
+    this.staffPanel.querySelector('#ct-fire').addEventListener('click', () => this.fireStaff());
+    this.staffPanel.querySelector('#ct-staff-close').addEventListener('click', () => this.staffPanel.style.display = 'none');
+  }
+
+  toggleStaff() {
+    if (!this.interior || !this.activeProperty) {
+      this.world.hud.toast('Personel yönetimi için önce kendi işletmene gir.');
+      return;
+    }
+    const open = this.staffPanel.style.display !== 'flex';
+    this.staffPanel.style.display = open ? 'flex' : 'none';
+    if (open) this.refreshStaffPanel();
+  }
+
+  refreshStaffPanel() {
+    if (!this.staffPanel || !this.activeProperty) return;
+    const record = this.records[this.activeProperty.id];
+    const count = Number.isInteger(record?.staffCount) ? record.staffCount : 0;
+    this.staffPanel.querySelector('#ct-staff-info').textContent =
+      'Çalışan sayısı: ' + count + ' / ' + STAFF.maxEmployees +
+      ' · Kasa otomasyonu: ' + (count > 0 ? 'Aktif' : 'Kapalı');
+    this.staffPanel.querySelector('#ct-hire').disabled = count >= STAFF.maxEmployees;
+    this.staffPanel.querySelector('#ct-fire').disabled = count <= 0;
+  }
+
+  hireStaff() {
+    if (!this.activeProperty) return;
+    const record = this.records[this.activeProperty.id];
+    const result = hireEmployee(record, this.world.cash);
+    if (!result.ok) {
+      const messages = {
+        'staff-limit': 'En fazla ' + STAFF.maxEmployees + ' personel çalıştırabilirsin.',
+        'insufficient-funds': 'Personel işe almak için     const node = this.decorPanel?.querySelector('#ct-decor-note');
+    if (node) node.textContent = message;
+  }
+
+  selectDecoration(itemId) {
+    this.decorSelection = itemId;
+    for (const button of this.decorPanel.querySelectorAll('[data-item]')) {
+      button.classList.toggle('selected', button.dataset.item === itemId);
+    }
+    const item = DECOR_CATALOG.find((entry) => entry.id === itemId);
+    this.decorNote(item.label + ' seçildi. Ücreti: $' + item.price + '.');
+  }
+
+  toggleDecor() {
+    if (!this.interior) {
+      this.world.hud.toast('Dekorasyon için önce kendi kafene gir.');
+      return;
+    }
+    if (this.decorPanel.style.display === 'flex') {
+      this.closeDecorPanel();
+    } else {
+      this.decorPanel.style.display = 'flex';
+      this.decorPanel.querySelector('#ct-decor-cash').textContent = 'Bakiye: $' + this.world.cash.toLocaleString('tr-TR');
+    }
+  }
+
+  closeDecorPanel() {
+    if (this.decorPanel) this.decorPanel.style.display = 'none';
+    this.decorSelection = null;
+  }
+
+  placeSelectedDecoration() {
+    if (!this.interior || !this.activeProperty || !this.decorSelection) {
+      this.decorNote('Önce katalogdan eşya seç.');
+      return;
+    }
+    const placement = this.interior.getPlacement(this.decorSelection, this.decorRotation);
+    if (!placement.ok) {
+      this.decorNote(placement.reason);
+      return;
+    }
+    const current = this.records[this.activeProperty.id];
+    const purchase = purchaseDecoration(current, this.world.cash, this.decorSelection);
+    if (!purchase.ok) {
+      this.decorNote(purchase.reason === 'insufficient-funds' ? 'Yeterli paran yok.' : 'Eşya satın alınamadı.');
+      return;
+    }
+    const placed = { ...purchase.decoration, x: placement.x, z: placement.z, rotation: placement.rotation };
+    purchase.record.decorations[purchase.record.decorations.length - 1] = placed;
+    this.world.cash = purchase.cash;
+    this.records[this.activeProperty.id] = purchase.record;
+    this.interior.record = purchase.record;
+    this.interior.addDecoration(placed);
+    this.save();
+    this.decorPanel.querySelector('#ct-decor-cash').textContent = 'Bakiye: $' + this.world.cash.toLocaleString('tr-TR');
+    this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+    this.decorNote('Eşya yerleştirildi ve kaydedildi.');
+  }
+
+  removeLastDecoration() {
+    if (!this.interior || !this.activeProperty) return;
+    const current = this.records[this.activeProperty.id];
+    const result = refundLastDecoration(current, this.world.cash);
+    if (!result.ok) {
+      this.decorNote('Kaldırılacak eşya yok.');
+      return;
+    }
+    this.interior.removeDecoration(result.removed.id);
+    this.world.cash = result.cash;
+    this.records[this.activeProperty.id] = result.record;
+    this.interior.record = result.record;
+    this.save();
+    this.decorPanel.querySelector('#ct-decor-cash').textContent = 'Bakiye: $' + this.world.cash.toLocaleString('tr-TR');
+    this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+    this.decorNote('Eşya kaldırıldı. Ücretinin yarısı iade edildi.');
+  }
+
+  restoreSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved && typeof saved === 'object') {
+          this.records = saved.businesses && typeof saved.businesses === 'object' ? saved.businesses : {};
+          this.world.cash = Number.isFinite(saved.cash) ? Math.max(0, saved.cash) : CAFE.startingCash;
+        } else this.world.cash = CAFE.startingCash;
+      } else this.world.cash = CAFE.startingCash;
+    } catch {
+      this.records = {};
+      this.world.cash = CAFE.startingCash;
+    }
+    for (const property of this.properties) this.updateSign(property);
+    this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+  }
+
+  save() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        cash: this.world.cash,
+        businesses: this.records,
+      }));
+    } catch {
+      this.world.hud.toast('Kayıt yapılamadı. Tarayıcı depolama alanını kontrol et.');
+    }
+  }
+
+  nearestProperty(maxDistance = 7.5) {
+    if (this.world.player.vehicle || this.world.inInterior) return null;
+    const p = this.world.player.pos;
+    let best = null, bestDistance = maxDistance;
+    for (const property of this.properties) {
+      const d = Math.hypot(p.x - property.door.x, p.z - property.door.z);
+      if (d < bestDistance) { best = property; bestDistance = d; }
+    }
+    return best ? { property: best, distance: bestDistance } : null;
+  }
+
+  update(dt) {
+    this.saveTimer += dt;
+    if (this.saveTimer >= 12) { this.saveTimer = 0; this.save(); }
+    if (this.interior) {
+      this.interior.update(dt);
+      this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+      return true;
+    }
+    const near = this.nearestProperty();
+    if (near) {
+      const owned = !!this.records[near.property.id];
+      this.world.hud.hint(owned ? 'E — İşletmene gir' : 'E — Dükkânı kirala / satın al');
+    } else {
+      this.world.hud.hint('');
+    }
+    return false;
+  }
+
+  handleInteract() {
+    if (this.interior) {
+      const result = this.interior.interact();
+      if (result.action === 'exit') {
+        this.exit();
+      } else if (result.action === 'sale') {
+        this.world.addCash(result.revenue);
+        this.save();
+        this.world.hud.toast('Satış tamamlandı: +$' + result.revenue);
+      } else if (result.action === 'restock') {
+        this.save();
+        this.world.hud.toast('Stok yenilendi: +' + result.amount + ' ürün');
+      } else if (result.action === 'message') {
+        this.world.hud.toast(result.text);
+      }
+      return true;
+    }
+    if (this.dialog?.style.display === 'flex') return true;
+    const near = this.nearestProperty();
+    if (!near) return false;
+    const property = near.property;
+    if (this.records[property.id]) {
+      this.enter(property);
+    } else {
+      this.openOffer(property);
+    }
+    return true;
+  }
+
+  openOffer(property) {
+    this.offerProperty = property;
+    this.dialog.querySelector('#ct-rent-price').textContent = '$' + property.terms.rent.toLocaleString('tr-TR');
+    this.dialog.querySelector('#ct-buy-price').textContent = '$' + property.terms.purchase.toLocaleString('tr-TR');
+    this.dialog.style.display = 'flex';
+  }
+
+  closeOffer() {
+    if (this.dialog) this.dialog.style.display = 'none';
+    this.offerProperty = null;
+  }
+
+  acquire(mode) {
+    const property = this.offerProperty;
+    if (!property) return;
+    const cost = mode === 'rent' ? property.terms.rent : property.terms.purchase;
+    if (!canAfford(this.world.cash, cost)) {
+      this.world.hud.toast('Yeterli paran yok. Gerekli tutar: $' + cost.toLocaleString('tr-TR'));
+      return;
+    }
+    this.world.cash -= cost;
+    this.records[property.id] = createBusinessRecord(mode);
+    this.closeOffer();
+    this.updateSign(property);
+    this.save();
+    this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+    this.world.hud.toast(mode === 'rent' ? 'Dükkânı kiraladın. Kafen hazır!' : 'Dükkânı satın aldın. Kafen hazır!');
+    this.enter(property);
+  }
+
+  enter(property) {
+    this.closeOffer();
+    this.activeProperty = property;
+    this.world.player.pos.set(property.door.x, 0, property.door.z);
+    this.world.player.vehicle = null;
+    this.world.player.mesh.visible = true;
+    this.world.player.gun.visible = false;
+    this.world.hud.setWeapon(null);
+    this.world.hud.hint('');
+    const mapbox = document.getElementById('mapbox');
+    if (mapbox) mapbox.style.display = 'none';
+    this.interior = new CafeInterior(this.world, property, this.records[property.id], (record) => {
+      this.records[property.id] = record;
+      this.save();
+    });
+    this.world.player.pos.z = 4.4;
+    this.world.player.mesh.position.copy(this.world.player.pos);
+    this.world.interior = this.interior;
+  }
+
+  exit() {
+    if (!this.interior) return;
+    this.interior.close();
+    this.interior = null;
+    this.world.interior = null;
+    this.activeProperty = null;
+    this.closeDecorPanel();
+    if (this.staffPanel) this.staffPanel.style.display = 'none';
+    const mapbox = document.getElementById('mapbox');
+    if (mapbox) mapbox.style.display = '';
+    this.world.hud.setWeapon(this.world.weapons.weapon.name);
+    this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+    this.save();
+  }
+}
+ + STAFF.hireCost + ' gerekiyor.',
+      };
+      this.world.hud.toast(messages[result.reason] || 'Personel işe alınamadı.');
+      return;
+    }
+    this.world.cash = result.cash;
+    this.records[this.activeProperty.id] = result.record;
+    this.interior.record = result.record;
+    this.interior.refreshStaff();
+    this.save();
+    this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+    this.refreshStaffPanel();
+    this.world.hud.toast('Yeni personel işe alındı.');
+  }
+
+  fireStaff() {
+    if (!this.activeProperty) return;
+    const record = this.records[this.activeProperty.id];
+    const result = fireEmployee(record);
+    if (!result.ok) {
+      this.world.hud.toast('İşten çıkarılacak personel yok.');
+      return;
+    }
+    this.records[this.activeProperty.id] = result.record;
+    this.interior.record = result.record;
+    this.interior.refreshStaff();
+    this.save();
+    this.refreshStaffPanel();
+    this.world.hud.toast('Personel işten çıkarıldı.');
   }
 
   decorNote(message) {
