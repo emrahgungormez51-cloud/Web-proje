@@ -33,6 +33,38 @@ export function buildCityMeshes(city) {
   ground.receiveShadow = true;
   group.add(ground);
 
+  // ---- pedestrian paving: visible stone joints and raised road curbs ----
+  const sidewalkGeo = new THREE.PlaneGeometry(TILE, TILE).rotateX(-Math.PI / 2);
+  const sidewalkMat = new THREE.MeshLambertMaterial({
+    map: makeSidewalkTexture(), color: 0xffffff, transparent: false,
+  });
+  const sidewalkMesh = new THREE.InstancedMesh(sidewalkGeo, sidewalkMat, city.sidewalkTiles.length);
+  city.sidewalkTiles.forEach(([tx, tz], i) => {
+    m4.compose(p.set((tx + 0.5) * TILE, 0.025, (tz + 0.5) * TILE), q.identity(), one);
+    sidewalkMesh.setMatrixAt(i, m4);
+  });
+  sidewalkMesh.receiveShadow = true;
+  group.add(sidewalkMesh);
+
+  const curbs = [];
+  for (const [tx, tz] of city.sidewalkTiles) {
+    const x = (tx + 0.5) * TILE, z = (tz + 0.5) * TILE;
+    const at = (nx, nz) => nx >= 0 && nz >= 0 && nx < N && nz < N && city.tiles[nx + nz * N] === T.ROAD;
+    if (at(tx + 1, tz)) curbs.push([ (tx + 1) * TILE, z, 0.22, TILE ]);
+    if (at(tx - 1, tz)) curbs.push([ tx * TILE, z, 0.22, TILE ]);
+    if (at(tx, tz + 1)) curbs.push([ x, (tz + 1) * TILE, TILE, 0.22 ]);
+    if (at(tx, tz - 1)) curbs.push([ x, tz * TILE, TILE, 0.22 ]);
+  }
+  const curbGeo = new THREE.BoxGeometry(1, 0.18, 1);
+  const curbMat = new THREE.MeshLambertMaterial({ color: 0xb6b7b4 });
+  const curbMesh = new THREE.InstancedMesh(curbGeo, curbMat, curbs.length);
+  curbs.forEach(([x, z, w, d], i) => {
+    m4.compose(p.set(x, 0.09, z), q.identity(), s.set(w, 1, d));
+    curbMesh.setMatrixAt(i, m4);
+  });
+  curbMesh.receiveShadow = true;
+  group.add(curbMesh);
+
   // ---- road center dashes (lane divider between the 2-tile pairs) ----
   const dashGeo = new THREE.PlaneGeometry(0.35, 2.4).rotateX(-Math.PI / 2);
   const dashes = [];
@@ -309,4 +341,27 @@ function radialTexture() {
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
+}
+
+function makeSidewalkTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#969b9d';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+    const shade = 145 + ((x * 13 + y * 19) % 18);
+    ctx.fillStyle = `rgb(${shade},${shade + 2},${shade + 3})`;
+    ctx.fillRect(x * 32 + 1, y * 32 + 1, 30, 30);
+  }
+  ctx.strokeStyle = 'rgba(48,54,57,.42)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= 128; i += 32) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 128); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(128, i); ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
 }
