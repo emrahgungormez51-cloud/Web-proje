@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAFE, applySale, applyRestock } from './business-model.js';
+import { CAFE, DECOR_CATALOG, applySale, applyRestock } from './business-model.js';
 
 const mat = (color, roughness = 0.82) => new THREE.MeshLambertMaterial({ color });
 
@@ -35,6 +35,8 @@ export class CafeInterior {
     this.group.name = 'city-tycoon-cafe-interior';
     world.scene.add(this.group);
     this.buildRoom();
+    this.furniture = new Map();
+    this.loadDecorations();
     world.inInterior = true;
     world.player.vehicle = null;
     world.player.mesh.visible = true;
@@ -194,6 +196,95 @@ export class CafeInterior {
     customer.position.set(0, 0, 7.25);
     this.group.add(customer);
     this.customer = { mesh: customer, state: 'walking', wait: 0, targetZ: -0.85 };
+  }
+
+
+  loadDecorations() {
+    const items = Array.isArray(this.record.decorations) ? this.record.decorations : [];
+    for (const item of items) this.addDecoration(item);
+  }
+
+  getPlacement(itemId, rotation = 0) {
+    const item = DECOR_CATALOG.find((entry) => entry.id === itemId);
+    if (!item) return { ok: false, reason: 'Bilinmeyen eşya.' };
+    const heading = this.world.player.heading;
+    const x = this.world.player.pos.x + Math.sin(heading) * 2.35;
+    const z = this.world.player.pos.z + Math.cos(heading) * 2.35;
+    if (x < -5.7 || x > 5.7 || z < -7.4 || z > 6.6) return { ok: false, reason: 'Eşya duvara veya girişe çok yakın.' };
+    if (Math.abs(x) < 3.0 + item.radius && Math.abs(z + 2.15) < 1.05 + item.radius) {
+      return { ok: false, reason: 'Kasa tezgâhının önünü kapatamazsın.' };
+    }
+    if (Math.abs(x + 5.8) < 0.95 + item.radius && Math.abs(z + 0.6) < 0.65 + item.radius) {
+      return { ok: false, reason: 'Depo rafının önünü kapatamazsın.' };
+    }
+    for (const placed of this.record.decorations || []) {
+      const other = DECOR_CATALOG.find((entry) => entry.id === placed.itemId);
+      if (Math.hypot(x - placed.x, z - placed.z) < item.radius + (other?.radius || 0.5) + 0.2) {
+        return { ok: false, reason: 'Bu konumda başka bir eşya var.' };
+      }
+    }
+    return { ok: true, x, z, rotation: ((rotation % 4) + 4) % 4 * Math.PI / 2 };
+  }
+
+  addDecoration(item) {
+    const group = new THREE.Group();
+    const wood = mat(0x80583a), dark = mat(0x343a40), fabric = mat(0x547b98);
+    const green = mat(0x438653), ceramic = mat(0xb9784d), brass = mat(0xb89a54);
+    const addBox = (w, h, d, x, y, z, material) => box(group, w, h, d, x, y, z, material);
+    const addCylinder = (rt, rb, h, x, y, z, material) => {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 12), material);
+      mesh.position.set(x, y, z); mesh.castShadow = true; group.add(mesh);
+    };
+    switch (item.itemId) {
+      case 'table':
+        addCylinder(0.78, 0.78, 0.14, 0, 0.88, 0, wood);
+        addCylinder(0.12, 0.18, 0.82, 0, 0.42, 0, dark);
+        break;
+      case 'chair':
+        addBox(0.72, 0.14, 0.68, 0, 0.56, 0, wood);
+        addBox(0.72, 0.78, 0.14, 0, 0.96, -0.26, wood);
+        for (const x of [-0.26, 0.26]) for (const z of [-0.23, 0.23]) addBox(0.09, 0.52, 0.09, x, 0.27, z, dark);
+        break;
+      case 'sofa':
+        addBox(2.0, 0.5, 0.82, 0, 0.58, 0, fabric);
+        addBox(2.0, 0.92, 0.2, 0, 1.05, -0.34, fabric);
+        addBox(0.2, 0.7, 0.82, -0.9, 0.75, 0, dark);
+        addBox(0.2, 0.7, 0.82, 0.9, 0.75, 0, dark);
+        break;
+      case 'plant':
+        addCylinder(0.36, 0.48, 0.62, 0, 0.31, 0, ceramic);
+        addCylinder(0.05, 0.08, 0.85, 0, 1.02, 0, dark);
+        for (const [x, y, z] of [[0,1.5,0],[-0.28,1.28,0.08],[0.27,1.3,-0.06],[-0.12,1.68,-0.1],[0.16,1.62,0.1]]) {
+          const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.28, 9, 7), green);
+          leaf.scale.set(0.72, 1.35, 0.72); leaf.position.set(x, y, z); group.add(leaf);
+        }
+        break;
+      case 'lamp':
+        addCylinder(0.07, 0.12, 2.0, 0, 1.0, 0, brass);
+        addCylinder(0.48, 0.16, 0.55, 0, 2.15, 0, mat(0xe4c88d));
+        addCylinder(0.38, 0.38, 0.08, 0, 0.05, 0, dark);
+        break;
+      default: return null;
+    }
+    group.position.set(item.x, 0, item.z);
+    group.rotation.y = item.rotation || 0;
+    group.userData.decorationId = item.id;
+    this.group.add(group);
+    this.furniture.set(item.id, group);
+    return group;
+  }
+
+  removeDecoration(id) {
+    const group = this.furniture.get(id);
+    if (!group) return false;
+    this.group.remove(group);
+    group.traverse((obj) => {
+      obj.geometry?.dispose?.();
+      if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose?.());
+      else obj.material?.dispose?.();
+    });
+    this.furniture.delete(id);
+    return true;
   }
 
   update(dt) {
