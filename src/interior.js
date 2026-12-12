@@ -439,6 +439,9 @@ export class CafeInterior {
         c.state = 'eating';
         c.wait = 7 + Math.random() * 5;
         c.cup.visible = true;
+        c.mesh.position.y = -0.3;
+        c.legs[0].rotation.x = -0.95;
+        c.legs[1].rotation.x = -0.95;
         c.mesh.rotation.y = Math.PI;
       }
     } else if (c.state === 'eating') {
@@ -448,6 +451,9 @@ export class CafeInterior {
       c.arms[1].rotation.x = -0.7 + Math.sin(performance.now() * 0.006 + 1) * 0.12;
       if (c.wait <= 0) {
         c.cup.visible = false;
+        c.mesh.position.y = 0;
+        c.legs[0].rotation.x = 0;
+        c.legs[1].rotation.x = 0;
         c.state = 'to-checkout';
         c.target = { x: 0, z: -0.85 };
       }
