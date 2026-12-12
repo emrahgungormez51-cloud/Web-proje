@@ -36,7 +36,7 @@ func _build_environment() -> void:
 	add_child(sun)
 
 func _build_city() -> void:
-	_add_box("Ground", Vector3(BLOCKS * BLOCK_SIZE + 80.0, 1.0, BLOCKS * BLOCK_SIZE + 80.0), Vector3.ZERO, Color(0.23, 0.34, 0.24), true)
+	_add_box("Ground", Vector3(BLOCKS * BLOCK_SIZE + 80.0, 0.2, BLOCKS * BLOCK_SIZE + 80.0), Vector3(0.0, -0.12, 0.0), Color(0.23, 0.34, 0.24), true)
 	var extent := BLOCKS * BLOCK_SIZE
 	for index in range(BLOCKS + 1):
 		var offset := -extent * 0.5 + index * BLOCK_SIZE
@@ -54,7 +54,7 @@ func _build_city() -> void:
 			_add_building(center, size, Color.from_hsv(float((x * 13 + z * 7) % 100) / 100.0, 0.16, 0.72))
 
 func _add_building(center: Vector3, size: Vector3, color: Color) -> void:
-	_add_box("Building", size, center + Vector3(0.0, size.y * 0.5 + 0.25, 0.0), color, true)
+	_add_box("Building", size, center + Vector3(0.0, size.y * 0.5, 0.0), color, true)
 	var window_material := _material(Color(0.12, 0.2, 0.25, 0.8))
 	for floor_index in range(maxi(1, int(size.y / 3.0))):
 		for side in [-1.0, 1.0]:
