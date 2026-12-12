@@ -168,6 +168,7 @@ function handleKeys() {
   if (inp.pressed.has('1')) world.weapons.select(0);
   if (inp.pressed.has('2')) world.weapons.select(1);
   if (inp.pressed.has('3')) world.weapons.select(2);
+  if (inp.pressed.has('b')) world.business?.toggleDecor();
   if (inp.pressed.has('m')) {
     const muted = world.audio.toggleMute();
     world.hud.toast(muted ? 'Muted' : 'Sound on');

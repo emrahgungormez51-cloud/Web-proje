@@ -132,6 +132,16 @@ export class CafeInterior {
       const old = this.world.player.pos;
       nx = old.x; nz = old.z;
     }
+    // Player collision against player-placed furniture.
+    for (const placed of this.record.decorations || []) {
+      const item = DECOR_CATALOG.find((entry) => entry.id === placed.itemId);
+      if (!item) continue;
+      if (Math.hypot(nx - placed.x, nz - placed.z) < item.radius + radius) {
+        const old = this.world.player.pos;
+        nx = old.x; nz = old.z;
+        break;
+      }
+    }
     return { x: nx, z: nz };
   }
 

@@ -35,3 +35,26 @@ test('restocking requires money and respects the stock cap', () => {
   assert.equal(canAfford(12, 12), true);
   assert.equal(canAfford(11, 12), false);
 });
+
+test('decoration purchases persist and remove with a partial refund', async () => {
+  const { DECOR_CATALOG, purchaseDecoration, refundLastDecoration } = await import('../src/business-model.js');
+  const record = createBusinessRecord('rent', 123);
+  const item = DECOR_CATALOG.find((entry) => entry.id === 'plant');
+  const bought = purchaseDecoration(record, item.price + 20, 'plant', 456);
+  assert.equal(bought.ok, true);
+  assert.equal(bought.cash, 20);
+  assert.equal(bought.record.decorations.length, 1);
+  assert.equal(bought.decoration.id, 'plant-456-0');
+  const removed = refundLastDecoration(bought.record, bought.cash);
+  assert.equal(removed.ok, true);
+  assert.equal(removed.cash, 20 + Math.floor(item.price * 0.5));
+  assert.equal(removed.record.decorations.length, 0);
+  assert.equal(refundLastDecoration(record, 100).reason, 'nothing-to-remove');
+});
+
+test('decoration catalog rejects unknown items and unaffordable purchases', async () => {
+  const { purchaseDecoration } = await import('../src/business-model.js');
+  const record = createBusinessRecord();
+  assert.equal(purchaseDecoration(record, 999, 'unknown').reason, 'invalid-item');
+  assert.equal(purchaseDecoration(record, 0, 'sofa').reason, 'insufficient-funds');
+});

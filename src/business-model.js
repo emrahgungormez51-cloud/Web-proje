@@ -48,3 +48,46 @@ export function applyRestock(record, cash) {
   const amount = Math.min(CAFE.restockAmount, 40 - record.stock);
   return { ok: true, cost: CAFE.restockCost, amount, cash: cash - CAFE.restockCost, record: { ...record, stock: record.stock + amount } };
 }
+
+
+export const DECOR_CATALOG = Object.freeze([
+  Object.freeze({ id: 'table', label: 'Ahşap masa', price: 180, radius: 0.95 }),
+  Object.freeze({ id: 'chair', label: 'Sandalye', price: 95, radius: 0.55 }),
+  Object.freeze({ id: 'sofa', label: 'Koltuk', price: 340, radius: 1.15 }),
+  Object.freeze({ id: 'plant', label: 'Saksı bitkisi', price: 120, radius: 0.55 }),
+  Object.freeze({ id: 'lamp', label: 'Ayaklı lamba', price: 160, radius: 0.42 }),
+]);
+
+export function purchaseDecoration(record, cash, itemId, now = Date.now()) {
+  if (!record || record.type !== CAFE.type) return { ok: false, reason: 'invalid-business' };
+  const item = DECOR_CATALOG.find((entry) => entry.id === itemId);
+  if (!item) return { ok: false, reason: 'invalid-item' };
+  const decorations = Array.isArray(record.decorations) ? record.decorations : [];
+  if (decorations.length >= 24) return { ok: false, reason: 'decoration-limit' };
+  if (!canAfford(cash, item.price)) return { ok: false, reason: 'insufficient-funds' };
+  const decoration = { id: item.id + '-' + now + '-' + decorations.length, itemId, x: 0, z: 0, rotation: 0 };
+  return {
+    ok: true,
+    cost: item.price,
+    cash: cash - item.price,
+    decoration,
+    record: { ...record, decorations: [...decorations, decoration] },
+  };
+}
+
+export function refundLastDecoration(record, cash) {
+  if (!record || record.type !== CAFE.type) return { ok: false, reason: 'invalid-business' };
+  const decorations = Array.isArray(record.decorations) ? record.decorations : [];
+  if (!decorations.length) return { ok: false, reason: 'nothing-to-remove' };
+  const removed = decorations[decorations.length - 1];
+  const item = DECOR_CATALOG.find((entry) => entry.id === removed.itemId);
+  if (!item) return { ok: false, reason: 'invalid-item' };
+  const refund = Math.floor(item.price * 0.5);
+  return {
+    ok: true,
+    refund,
+    removed,
+    cash: cash + refund,
+    record: { ...record, decorations: decorations.slice(0, -1) },
+  };
+}

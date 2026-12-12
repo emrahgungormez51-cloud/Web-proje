@@ -11,6 +11,8 @@ CITY TYCOON, tarayıcı üzerinde çalışan 3D şehir ve işletme simülasyonu 
 - Kasada E ile satış yapma, stok azaltma ve para kazanma; depodan stok yenileme.
 - İşletme sahipliği, stok ve para için tarayıcı localStorage kaydı.
 - Android dokunmatik cihazlar için sanal yön tuşları, işletme/araç/koş/fren kontrolleri ve sürükleyerek kamera hareketi.
+- Kafe dekorasyon modu: masa, sandalye, koltuk, bitki ve lamba satın alma; oyuncunun önüne yerleştirme, 90 derece döndürme, son eşyayı kaldırma ve %50 iade.
+- Dekorasyonların işletme kaydına yazılması ve kafe yeniden açıldığında tekrar oluşturulması.
 
 ## Çalıştırma
 
@@ -29,7 +31,7 @@ Tarayıcıda `http://localhost:8000` adresini açın. Three.js 0.160.0 sabit sü
 
 Masaüstünde WASD ile hareket/sürüş, fare ile kamera, E ile dükkân etkileşimi, F ile araca binme/inme, Space ile el freni, Shift ile koşma.
 
-Dokunmatik cihazlarda ekrandaki sanal yön ve eylem tuşları kullanılır; görüntü alanına dokunup sürüklemek kamerayı çevirir.
+Dokunmatik cihazlarda ekrandaki sanal yön ve eylem tuşları kullanılır; görüntü alanına dokunup sürüklemek kamerayı çevirir. Kafede B veya DEKOR düğmesi dekorasyon panelini açar. Bir eşya seç, konumuna yürü, gerekirse döndür ve Yerleştir'e bas.
 
 ## Geliştirme durumu
 

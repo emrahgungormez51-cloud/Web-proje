@@ -292,6 +292,7 @@ export class BusinessManager {
     this.interior = null;
     this.world.interior = null;
     this.activeProperty = null;
+    this.closeDecorPanel();
     const mapbox = document.getElementById('mapbox');
     if (mapbox) mapbox.style.display = '';
     this.world.hud.setWeapon(this.world.weapons.weapon.name);
