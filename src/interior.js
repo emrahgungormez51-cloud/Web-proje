@@ -36,7 +36,9 @@ export class CafeInterior {
     world.scene.add(this.group);
     this.buildRoom();
     this.furniture = new Map();
+    this.record.staffCount = Number.isInteger(this.record.staffCount) ? this.record.staffCount : 0;
     this.loadDecorations();
+    this.buildStaff();
     world.inInterior = true;
     world.player.vehicle = null;
     world.player.mesh.visible = true;
@@ -240,6 +242,44 @@ export class CafeInterior {
     };
   }
 
+  buildStaff() {
+    this.staffMeshes = [];
+    const count = Math.max(0, Math.min(3, this.record.staffCount || 0));
+    for (let i = 0; i < count; i++) {
+      const staff = new THREE.Group();
+      const shirt = mat(0x263f4b), apron = mat(0xb78a4a), skin = mat(0xc58f70), dark = mat(0x20272c);
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.42, 4, 8), shirt);
+      torso.position.y = 1.08; staff.add(torso);
+      const apronMesh = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.48, 0.06), apron);
+      apronMesh.position.set(0, 0.98, 0.19); staff.add(apronMesh);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), skin);
+      head.position.y = 1.62; staff.add(head);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.09, 10), dark);
+      cap.position.y = 1.79; staff.add(cap);
+      const arms = [];
+      for (const side of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.38, 3, 7), shirt);
+        arm.position.set(side * 0.31, 1.08, 0.02);
+        staff.add(arm); arms.push(arm);
+      }
+      staff.position.set((i - (count - 1) / 2) * 0.95, 0, -3.55);
+      this.group.add(staff);
+      this.staffMeshes.push({ group: staff, arms, phase: i * 1.7 });
+    }
+  }
+
+  refreshStaff() {
+    for (const staff of this.staffMeshes || []) {
+      this.group.remove(staff.group);
+      staff.group.traverse((obj) => {
+        obj.geometry?.dispose?.();
+        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose?.());
+        else obj.material?.dispose?.();
+      });
+    }
+    this.buildStaff();
+  }
+
   loadDecorations() {
     const items = Array.isArray(this.record.decorations) ? this.record.decorations : [];
     for (const item of items) this.addDecoration(item);
@@ -340,6 +380,11 @@ export class CafeInterior {
       return;
     }
     const c = this.customer;
+    for (const staff of this.staffMeshes || []) {
+      staff.phase += dt * 1.5;
+      staff.arms[0].rotation.x = Math.sin(staff.phase) * 0.12 - 0.12;
+      staff.arms[1].rotation.x = Math.sin(staff.phase + 1.2) * 0.12 - 0.12;
+    }
     const moveTo = (target, speed) => {
       const dx = target.x - c.mesh.position.x;
       const dz = target.z - c.mesh.position.z;
