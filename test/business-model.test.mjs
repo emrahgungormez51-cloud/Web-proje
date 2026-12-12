@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CAFE, propertyTerms, canAfford, createBusinessRecord, applySale, applyRestock } from '../src/business-model.js';
+import { CAFE, propertyTerms, canAfford, createBusinessRecord, applySale, applyRestock, hireEmployee, fireEmployee, STAFF } from '../src/business-model.js';
 
 test('commercial properties have predictable rent and purchase prices', () => {
   const a = propertyTerms({ w: 8, d: 8, district: 0 });
@@ -57,4 +57,22 @@ test('decoration catalog rejects unknown items and unaffordable purchases', asyn
   const record = createBusinessRecord();
   assert.equal(purchaseDecoration(record, 999, 'unknown').reason, 'invalid-item');
   assert.equal(purchaseDecoration(record, 0, 'sofa').reason, 'insufficient-funds');
+});
+
+
+test('staff can be hired up to the limit and dismissed', () => {
+  const record = createBusinessRecord();
+  const hired = hireEmployee(record, STAFF.hireCost);
+  assert.equal(hired.ok, true);
+  assert.equal(hired.cash, 0);
+  assert.equal(hired.record.staffCount, 1);
+  const second = hireEmployee(hired.record, STAFF.hireCost);
+  assert.equal(second.record.staffCount, 2);
+  const third = hireEmployee(second.record, STAFF.hireCost);
+  const capped = hireEmployee(third.record, 9999);
+  assert.equal(capped.reason, 'staff-limit');
+  const dismissed = fireEmployee(third.record);
+  assert.equal(dismissed.record.staffCount, 2);
+  assert.equal(fireEmployee(record).reason, 'no-staff');
+  assert.equal(hireEmployee(record, 0).reason, 'insufficient-funds');
 });
