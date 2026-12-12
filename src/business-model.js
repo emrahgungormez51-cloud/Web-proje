@@ -31,6 +31,7 @@ export function createBusinessRecord(mode = 'rent', now = Date.now()) {
     openedAt: now,
     sales: 0,
     revenue: 0,
+    staffCount: 0,
   };
 }
 
@@ -90,4 +91,23 @@ export function refundLastDecoration(record, cash) {
     cash: cash + refund,
     record: { ...record, decorations: decorations.slice(0, -1) },
   };
+}
+
+
+export const STAFF = Object.freeze({ hireCost: 650, maxEmployees: 3 });
+
+export function hireEmployee(record, cash) {
+  if (!record || record.type !== CAFE.type) return { ok: false, reason: 'invalid-business' };
+  const count = Number.isInteger(record.staffCount) ? record.staffCount : 0;
+  if (count >= STAFF.maxEmployees) return { ok: false, reason: 'staff-limit' };
+  if (!canAfford(cash, STAFF.hireCost)) return { ok: false, reason: 'insufficient-funds' };
+  return { ok: true, cost: STAFF.hireCost, cash: cash - STAFF.hireCost,
+    record: { ...record, staffCount: count + 1 } };
+}
+
+export function fireEmployee(record) {
+  if (!record || record.type !== CAFE.type) return { ok: false, reason: 'invalid-business' };
+  const count = Number.isInteger(record.staffCount) ? record.staffCount : 0;
+  if (count <= 0) return { ok: false, reason: 'no-staff' };
+  return { ok: true, record: { ...record, staffCount: count - 1 } };
 }
