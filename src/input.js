@@ -93,6 +93,7 @@ export class Input {
         <button class="ct-touch-key" data-key="e">E<br><small>İşletme</small></button>
         <button class="ct-touch-key" data-key="f">F<br><small>Araç</small></button>
         <button class="ct-touch-key" data-key="b">DEKOR</button>
+        <button class="ct-touch-key" data-key="n">EKİP</button>
         <button class="ct-touch-key" data-key="ShiftLeft">KOŞ</button>
         <button class="ct-touch-key" data-key="Space">FREN</button>
         <button class="ct-touch-key" data-key="Escape">DURAKLAT</button>
