@@ -6,19 +6,19 @@ const BLOCK_SIZE := 24.0
 const ROAD_WIDTH := 10.0
 const SIDEWALK_WIDTH := 3.0
 
-const BUILDING_SCENE := "res://assets/kenney/packs/city-kit-commercial/building-a.glb"
-const TREE_SCENE := "res://assets/kenney/packs/nature-kit/tree-blocks.glb"
+const BUILDING_SCENES := [\n\t"res://assets/kenney/packs/city-kit-commercial/building-a.glb",\n\t"res://assets/kenney/packs/city-kit-commercial/building-b.glb",\n\t"res://assets/kenney/packs/city-kit-commercial/building-c.glb",\n\t"res://assets/kenney/packs/city-kit-commercial/building-d.glb"\n]
+const TREE_SCENE := "res://assets/kenney/packs/nature-kit/tree-blocks.glb"\nconst BUSH_SCENE := "res://assets/kenney/packs/nature-kit/plant-bushdetailed.glb"
 const TAXI_SCENE := "res://assets/kenney/packs/car-kit/taxi.glb"
 const TABLE_SCENE := "res://assets/kenney/packs/furniture-kit/table.glb"
 const CHAIR_SCENE := "res://assets/kenney/packs/furniture-kit/chairmoderncushion.glb"
-const COFFEE_SCENE := "res://assets/kenney/packs/food-kit/cup-coffee.glb"
+const COFFEE_SCENE := "res://assets/kenney/packs/food-kit/cup-coffee.glb"\nconst CUPCAKE_SCENE := "res://assets/kenney/packs/food-kit/cupcake.glb"
 
 @onready var player_script := preload("res://scripts/player_controller.gd")
 
 var player: CharacterBody3D
 var business_manager: Node
 var _rng := RandomNumberGenerator.new()
-var _building_pack: PackedScene
+var _building_packs: Array[PackedScene] = []\nvar _bush_pack: PackedScene\nvar _cupcake_pack: PackedScene
 var _tree_pack: PackedScene
 var _taxi_pack: PackedScene
 var _table_pack: PackedScene
@@ -38,14 +38,14 @@ func _ready() -> void:
 	add_child(business_manager)
 
 func _load_asset_packs() -> void:
-	_building_pack = load(BUILDING_SCENE) as PackedScene
+	for building_path in BUILDING_SCENES:\n\t\tvar building_resource := load(building_path) as PackedScene\n\t\tif building_resource != null:\n\t\t\t_building_packs.append(building_resource)\n\t_bush_pack = load(BUSH_SCENE) as PackedScene\n\t_cupcake_pack = load(CUPCAKE_SCENE) as PackedScene
 	_tree_pack = load(TREE_SCENE) as PackedScene
 	_taxi_pack = load(TAXI_SCENE) as PackedScene
 	_table_pack = load(TABLE_SCENE) as PackedScene
 	_chair_pack = load(CHAIR_SCENE) as PackedScene
 	_coffee_pack = load(COFFEE_SCENE) as PackedScene
 	for entry in [
-		[BUILDING_SCENE, _building_pack],
+		[BUSH_SCENE, _bush_pack],\n\t\t[CUPCAKE_SCENE, _cupcake_pack],
 		[TREE_SCENE, _tree_pack],
 		[TAXI_SCENE, _taxi_pack],
 		[TABLE_SCENE, _table_pack],
@@ -106,7 +106,7 @@ func _add_modular_building(center: Vector3, x: int, z: int) -> void:
 		_add_box("FallbackBuilding", Vector3(12.0, 14.0, 12.0), center + Vector3(0.0, 7.0, 0.0), Color.from_hsv(float((x * 17 + z * 9) % 100) / 100.0, 0.42, 0.86), true)
 		return
 	var scale_factor := _rng.randf_range(0.78, 1.05)
-	var building := _building_pack.instantiate() as Node3D
+	var selected_pack: PackedScene = _building_packs[_rng.randi_range(0, _building_packs.size() - 1)]\n\tvar building := selected_pack.instantiate() as Node3D
 	building.name = "KenneyCommercialBuilding_%d_%d" % [x, z]
 	building.position = center
 	building.scale = Vector3.ONE * scale_factor
@@ -130,13 +130,13 @@ func _add_cafe_building(center: Vector3) -> void:
 
 func _build_asset_showcase() -> void:
 	# A small, real-model outdoor seating setup demonstrates the cafe furniture and product assets.
-	if _table_pack == null or _chair_pack == null or _coffee_pack == null:
+	if _table_pack == null or _chair_pack == null or _coffee_pack == null or _cupcake_pack == null:
 		return
 	var base := Vector3(0.0, 0.22, 9.0)
 	_add_model(_table_pack, base, Vector3.ONE * 1.0, 0.0)
 	_add_model(_chair_pack, base + Vector3(1.35, 0.0, 0.0), Vector3.ONE, -PI * 0.5)
 	_add_model(_chair_pack, base + Vector3(-1.35, 0.0, 0.0), Vector3.ONE, PI * 0.5)
-	_add_model(_coffee_pack, base + Vector3(0.0, 0.85, 0.0), Vector3.ONE, 0.0)
+	_add_model(_coffee_pack, base + Vector3(0.0, 0.85, 0.0), Vector3.ONE, 0.0)\n\t_add_model(_cupcake_pack, base + Vector3(0.55, 0.85, 0.25), Vector3.ONE * 0.85, 0.0)
 
 func _add_parked_taxi(position: Vector3) -> void:
 	if _taxi_pack == null:
