@@ -62,6 +62,31 @@ export class Ped {
 
     g.add(torso, head, this.legL, this.legR, this.armL, this.armR);
 
+    // Small silhouette details make citizens readable at normal camera distance.
+    const dark = new THREE.MeshLambertMaterial({ color: 0x25282c });
+    const hairColor = new THREE.MeshLambertMaterial({ color: pick(rng, [0x241d1a, 0x4b3025, 0x77716a, 0x17191d]) });
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.16, 8),
+      new THREE.MeshLambertMaterial({ color: skin }));
+    neck.position.y = 1.42; g.add(neck);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.176, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.52), hairColor);
+    hair.position.set(0, 1.66, -0.015); g.add(hair);
+    for (const x of [-0.06, 0.06]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), dark);
+      eye.position.set(x, 1.575, 0.155); g.add(eye);
+    }
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5),
+      new THREE.MeshLambertMaterial({ color: skin }));
+    nose.position.set(0, 1.53, 0.18); g.add(nose);
+    for (const x of [-0.12, 0.12]) {
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.12, 0.29), dark);
+      shoe.position.set(x, 0.075, 0.055); g.add(shoe);
+    }
+    if (this.kind === 'civilian' && chance(rng, 0.22)) {
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.16),
+        new THREE.MeshLambertMaterial({ color: pick(rng, [0x303d49, 0x62513d, 0x384c3c]) }));
+      bag.position.set(0, 1.02, -0.2); g.add(bag);
+    }
+
     if (this.kind === 'cop') {
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.1, 8),
         new THREE.MeshLambertMaterial({ color: 0x1c2733 }));
