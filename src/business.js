@@ -13,6 +13,7 @@ export class BusinessManager {
     this.interior = null;
     this.activeProperty = null;
     this.offerProperty = null;
+    this.saveTimer = 0;
     this.properties = this.findProperties();
     this.signs = new Map();
     this.createSigns();
@@ -189,6 +190,8 @@ export class BusinessManager {
   }
 
   update(dt) {
+    this.saveTimer += dt;
+    if (this.saveTimer >= 12) { this.saveTimer = 0; this.save(); }
     if (this.interior) {
       this.interior.update(dt);
       this.world.hud.setCash(this.world.cash, this.world.pendingCash);
@@ -278,6 +281,8 @@ export class BusinessManager {
       this.records[property.id] = record;
       this.save();
     });
+    this.world.player.pos.z = 4.4;
+    this.world.player.mesh.position.copy(this.world.player.pos);
     this.world.interior = this.interior;
   }
 

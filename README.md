@@ -2,9 +2,15 @@
 
 CITY TYCOON, tarayıcı üzerinde çalışan 3D şehir ve işletme simülasyonu projesidir.
 
-## Oyun altyapısı
+## Bu geliştirme dalında bulunanlar
 
-Bu depo, MIT lisanslı [Overdrive City](https://github.com/appleweiping/overdrive-city) projesinin açık kaynak altyapısını kullanır. Orijinal şehir üretimi, bina çizimi, araç sürüşü, trafik, yayalar, görev sistemi ve gündüz/gece döngüsü korunur. Orijinal lisans ve atıf bilgisi `LICENSE` dosyasında tutulur.
+- Orijinal Overdrive City'nin 96×96 karo şehir haritası, bina çizimi, trafik, yaya, araç sürüşü, görevler ve gündüz/gece sistemi.
+- Şehir merkezindeki uygun binalarda kiralık/satılık dükkân tabelaları.
+- İlk işletme türü olarak kafe: başlangıç parasıyla dükkân kiralama veya satın alma.
+- 3D kafe iç mekânı, yürüyerek dolaşma, müşteri NPC'sinin içeri girip kasaya gelmesi.
+- Kasada E ile satış yapma, stok azaltma ve para kazanma; depodan stok yenileme.
+- İşletme sahipliği, stok ve para için tarayıcı localStorage kaydı.
+- Android dokunmatik cihazlar için sanal yön tuşları, işletme/araç/koş/fren kontrolleri ve sürükleyerek kamera hareketi.
 
 ## Çalıştırma
 
@@ -19,11 +25,19 @@ python -m http.server 8000
 
 Tarayıcıda `http://localhost:8000` adresini açın. Three.js 0.160.0 sabit sürümü jsDelivr CDN üzerinden yüklenir.
 
+## Kontroller
+
+Masaüstünde WASD ile hareket/sürüş, fare ile kamera, E ile dükkân etkileşimi, F ile araca binme/inme, Space ile el freni, Shift ile koşma.
+
+Dokunmatik cihazlarda ekrandaki sanal yön ve eylem tuşları kullanılır; görüntü alanına dokunup sürüklemek kamerayı çevirir.
+
 ## Geliştirme durumu
 
-Bu dal, orijinal 3D şehir/sürüş motorunun yeniden kurulmuş temelidir. İşletme satın alma/kiralama, iç mekân, müşteri ve kasa akışları sonraki geliştirme adımlarında eklenecektir. Dokunmatik mobil kontrol desteği de ayrıca tamamlanacaktır. Şu an masaüstü klavye/fare kontrolünü hedefleyen orijinal oyun altyapısı bulunmaktadır.
+Bu dal, orijinal oyun altyapısını koruyan ilk CITY TYCOON oynanış temelini içerir. Kafe kiralama/satın alma, iç mekânda müşteri, kasa satışı ve stok yenileme kodlandı. Tarayıcı otomatik testleri GitHub Actions üzerinden çalıştırılır. Gerçek cihazda Android performans ve görsel oynanış kontrolü ayrıca yapılmalıdır.
+
+Bir sonraki geliştirme aşamaları: birden fazla işletme türü, dekorasyon/eşya yerleştirme, görev/hikâye akışı ve gelişmiş mobil test.
 
 ## Kaynak ve lisans
 
 - Orijinal proje: https://github.com/appleweiping/overdrive-city
-- Lisans: MIT (orijinal `LICENSE` dosyası korunmuştur).
+- Lisans: MIT. Orijinal `LICENSE` dosyası korunmuştur.

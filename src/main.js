@@ -106,11 +106,11 @@ titleEl.innerHTML = `
   <div class="sub">KENDİ İŞLETMENİ KUR · ŞEHRİNİ KEŞFET</div>
   <div class="start">OYUNA BAŞLA</div>
   <div class="controls">
-    <b>W A S D</b> move / drive &nbsp; <b>Mouse</b> camera + aim &nbsp; <b>Click</b> shoot<br>
-    <b>F</b> enter / steal car &nbsp; <b>Space</b> handbrake &nbsp; <b>Shift</b> sprint &nbsp;
-    <b>1 2 3</b>/<b>Q</b> weapons &nbsp; <b>M</b> mute &nbsp; <b>Esc</b> pause
+    <b>W A S D</b> Yürü / sür &nbsp; <b>Fare</b> Kamera &nbsp; <b>Sol tık</b> Ateş<br>
+    <b>E</b> Dükkân / araç &nbsp; <b>F</b> Araca bin / in &nbsp; <b>Space</b> El freni &nbsp;
+    <b>Shift</b> Koş &nbsp; <b>1 2 3</b>/<b>Q</b> Silah
   </div>
-  ${touchOnly ? `<div class="touch">Mobil kontroller ve işletme sistemi geliştirme aşamasındadır.</div>` : ''}
+  ${touchOnly ? `<div class="touch">Sol alttaki yön tuşlarıyla hareket et. Sağ alttaki E/F/KOŞ/FREN tuşlarını kullan; boş ekrana dokunup sürükleyerek kamerayı çevir.</div>` : ''}
   ${best > 0 ? `<div class="best">Best run: $${Math.floor(best).toLocaleString('en-US')}</div>` : ''}
   <div class="foot">An original open-world homage. Not affiliated with any game publisher.
     · <a href="https://github.com/appleweiping/overdrive-city" target="_blank">source</a></div>`;
