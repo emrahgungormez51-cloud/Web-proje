@@ -1,0 +1,14 @@
+{
+  "name": "city-tycoon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A browser-based 3D city and business simulation game.",
+  "scripts": {
+    "check": "for f in src/*.js; do node --input-type=module --check < \"$f\" || exit 1; done",
+    "test": "node --test test/city.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  }
+}
