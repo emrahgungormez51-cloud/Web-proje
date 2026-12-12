@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAFE, canAfford, createBusinessRecord, propertyTerms } from './business-model.js';
+import { CAFE, DECOR_CATALOG, canAfford, createBusinessRecord, propertyTerms, purchaseDecoration, refundLastDecoration } from './business-model.js';
 import { CafeInterior } from './interior.js';
 
 const SAVE_KEY = 'city-tycoon-save-v1';
@@ -18,6 +18,9 @@ export class BusinessManager {
     this.signs = new Map();
     this.createSigns();
     this.createOfferDialog();
+    this.createDecorPanel();
+    this.decorSelection = null;
+    this.decorRotation = 0;
     this.restoreSave();
   }
 
@@ -147,6 +150,137 @@ export class BusinessManager {
     this.dialog.querySelector('#ct-cancel').addEventListener('click', () => this.closeOffer());
     this.dialog.querySelector('#ct-rent').addEventListener('click', () => this.acquire('rent'));
     this.dialog.querySelector('#ct-buy').addEventListener('click', () => this.acquire('buy'));
+  }
+
+
+  createDecorPanel() {
+    const style = document.createElement('style');
+    style.textContent = `
+      #ct-decor{position:fixed;z-index:45;left:50%;bottom:18px;transform:translateX(-50%);
+        width:min(620px,calc(100vw - 24px));display:none;flex-direction:column;gap:9px;
+        padding:13px;border:1px solid #d8ad5e88;border-radius:14px;
+        background:rgba(16,23,28,.97);color:#f6f1e7;font:14px system-ui,sans-serif;
+        box-shadow:0 12px 44px #0009}
+      #ct-decor .head{display:flex;justify-content:space-between;gap:12px;color:#f1c36f;font-weight:800}
+      #ct-decor .catalog{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+      #ct-decor button{border:1px solid #ffffff28;border-radius:9px;padding:9px 5px;
+        background:#26343b;color:#fff;font:600 12px system-ui,sans-serif}
+      #ct-decor button.selected{border-color:#f1c36f;background:#65502e}
+      #ct-decor .actions{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+      #ct-decor .actions button{font-size:13px}
+      #ct-decor #ct-place{background:#b9873c;color:#182027}
+      #ct-decor #ct-decor-close{background:#3b464c}
+      #ct-decor .note{font-size:12px;line-height:1.4;color:#aebbc0}
+      @media(max-width:480px){#ct-decor{bottom:166px;padding:9px}#ct-decor .catalog{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    `;
+    document.head.appendChild(style);
+    this.decorPanel = document.createElement('section');
+    this.decorPanel.id = 'ct-decor';
+    this.decorPanel.innerHTML = `
+      <div class="head"><span>KAFE DEKORASYONU</span><span id="ct-decor-cash"></span></div>
+      <div class="catalog"></div>
+      <div class="actions">
+        <button type="button" id="ct-rotate">Döndür 90°</button>
+        <button type="button" id="ct-place">Yerleştir</button>
+        <button type="button" id="ct-undo">Son eşyayı kaldır</button>
+      </div>
+      <div class="note" id="ct-decor-note">Eşya seç, odada duracağın yere yürü ve Yerleştir'e bas.</div>
+      <button type="button" id="ct-decor-close">Dekorasyon modunu kapat</button>`;
+    document.body.appendChild(this.decorPanel);
+    const catalog = this.decorPanel.querySelector('.catalog');
+    for (const item of DECOR_CATALOG) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.item = item.id;
+      button.textContent = item.label + ' · $' + item.price;
+      button.addEventListener('click', () => this.selectDecoration(item.id));
+      catalog.appendChild(button);
+    }
+    this.decorPanel.querySelector('#ct-rotate').addEventListener('click', () => {
+      this.decorRotation = (this.decorRotation + 1) % 4;
+      this.decorNote('Dönüş: ' + (this.decorRotation * 90) + ' derece.');
+    });
+    this.decorPanel.querySelector('#ct-place').addEventListener('click', () => this.placeSelectedDecoration());
+    this.decorPanel.querySelector('#ct-undo').addEventListener('click', () => this.removeLastDecoration());
+    this.decorPanel.querySelector('#ct-decor-close').addEventListener('click', () => this.closeDecorPanel());
+  }
+
+  decorNote(message) {
+    const node = this.decorPanel?.querySelector('#ct-decor-note');
+    if (node) node.textContent = message;
+  }
+
+  selectDecoration(itemId) {
+    this.decorSelection = itemId;
+    for (const button of this.decorPanel.querySelectorAll('[data-item]')) {
+      button.classList.toggle('selected', button.dataset.item === itemId);
+    }
+    const item = DECOR_CATALOG.find((entry) => entry.id === itemId);
+    this.decorNote(item.label + ' seçildi. Ücreti: $' + item.price + '.');
+  }
+
+  toggleDecor() {
+    if (!this.interior) {
+      this.world.hud.toast('Dekorasyon için önce kendi kafene gir.');
+      return;
+    }
+    if (this.decorPanel.style.display === 'flex') {
+      this.closeDecorPanel();
+    } else {
+      this.decorPanel.style.display = 'flex';
+      this.decorPanel.querySelector('#ct-decor-cash').textContent = 'Bakiye: $' + this.world.cash.toLocaleString('tr-TR');
+    }
+  }
+
+  closeDecorPanel() {
+    if (this.decorPanel) this.decorPanel.style.display = 'none';
+    this.decorSelection = null;
+  }
+
+  placeSelectedDecoration() {
+    if (!this.interior || !this.activeProperty || !this.decorSelection) {
+      this.decorNote('Önce katalogdan eşya seç.');
+      return;
+    }
+    const placement = this.interior.getPlacement(this.decorSelection, this.decorRotation);
+    if (!placement.ok) {
+      this.decorNote(placement.reason);
+      return;
+    }
+    const current = this.records[this.activeProperty.id];
+    const purchase = purchaseDecoration(current, this.world.cash, this.decorSelection);
+    if (!purchase.ok) {
+      this.decorNote(purchase.reason === 'insufficient-funds' ? 'Yeterli paran yok.' : 'Eşya satın alınamadı.');
+      return;
+    }
+    const placed = { ...purchase.decoration, x: placement.x, z: placement.z, rotation: placement.rotation };
+    purchase.record.decorations[purchase.record.decorations.length - 1] = placed;
+    this.world.cash = purchase.cash;
+    this.records[this.activeProperty.id] = purchase.record;
+    this.interior.record = purchase.record;
+    this.interior.addDecoration(placed);
+    this.save();
+    this.decorPanel.querySelector('#ct-decor-cash').textContent = 'Bakiye: $' + this.world.cash.toLocaleString('tr-TR');
+    this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+    this.decorNote('Eşya yerleştirildi ve kaydedildi.');
+  }
+
+  removeLastDecoration() {
+    if (!this.interior || !this.activeProperty) return;
+    const current = this.records[this.activeProperty.id];
+    const result = refundLastDecoration(current, this.world.cash);
+    if (!result.ok) {
+      this.decorNote('Kaldırılacak eşya yok.');
+      return;
+    }
+    this.interior.removeDecoration(result.removed.id);
+    this.world.cash = result.cash;
+    this.records[this.activeProperty.id] = result.record;
+    this.interior.record = result.record;
+    this.save();
+    this.decorPanel.querySelector('#ct-decor-cash').textContent = 'Bakiye: $' + this.world.cash.toLocaleString('tr-TR');
+    this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+    this.decorNote('Eşya kaldırıldı. Ücretinin yarısı iade edildi.');
   }
 
   restoreSave() {
