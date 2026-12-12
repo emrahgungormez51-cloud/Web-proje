@@ -18,6 +18,7 @@ import { Police } from './police.js';
 import { Weapons } from './weapons.js';
 import { Missions } from './missions.js';
 import { resolveVehicleCollisions } from './vehicle.js';
+import { BusinessManager } from './business.js';
 
 const STEP = 1 / 60;
 
@@ -86,6 +87,7 @@ world.peds = new Peds(world);
 world.police = new Police(world);
 world.weapons = new Weapons(world);
 world.missions = new Missions(world);
+world.business = new BusinessManager(world, cityMesh);
 
 camera.position.set(world.player.pos.x, 4, world.player.pos.z + 9);
 
@@ -158,8 +160,10 @@ function handleKeys() {
   if (inp.pressed.has('Escape') || inp.pressed.has('p'))
     setPause(world.state === 'play');
   if (world.state !== 'play') { inp.consume(); return; }
-  if (inp.pressed.has('f') || inp.pressed.has('e') || inp.pressed.has('Enter'))
-    world.player.tryEnterExit();
+  if (inp.pressed.has('e')) {
+    if (!world.business?.handleInteract()) world.player.tryEnterExit();
+  }
+  if (inp.pressed.has('f') || inp.pressed.has('Enter')) world.player.tryEnterExit();
   if (inp.pressed.has('q')) world.weapons.cycle();
   if (inp.pressed.has('1')) world.weapons.select(0);
   if (inp.pressed.has('2')) world.weapons.select(1);
@@ -176,6 +180,14 @@ function update(dt) {
   const w = world;
 
   w.player.update(dt);
+  if (w.business?.update(dt)) {
+    w.hud.setStars(w.police.stars, false);
+    w.hud.setCash(w.cash, w.pendingCash);
+    w.hud.setVitals(w.player.hp, w.cfg.PLAYER_HP, w.player.armor);
+    w.hud.setSpeed(0);
+    w.hud.setClock('KAFE');
+    return;
+  }
   w.weapons.update(dt);
   w.traffic.update(dt);
   w.police.update(dt);

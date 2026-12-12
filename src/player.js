@@ -61,6 +61,7 @@ export class Player {
 
   tryEnterExit() {
     const w = this.world;
+    if (w.inInterior) return;
     if (this.vehicle) {                       // exit
       const v = this.vehicle;
       if (v.speed > 8) return;                // no bailing at speed (roadmap: stunt bail)
@@ -141,8 +142,9 @@ export class Player {
         this.heading = Math.atan2(mx, mz);
       }
       this.velX = mx * speed; this.velZ = mz * speed;
-      const fixed = w.city.collideCircle(
-        this.pos.x + this.velX * dt, this.pos.z + this.velZ * dt, cfg.PLAYER_RADIUS);
+      const fixed = w.inInterior && w.interior
+        ? w.interior.collideCircle(this.pos.x + this.velX * dt, this.pos.z + this.velZ * dt, cfg.PLAYER_RADIUS)
+        : w.city.collideCircle(this.pos.x + this.velX * dt, this.pos.z + this.velZ * dt, cfg.PLAYER_RADIUS);
       this.pos.set(fixed.x, 0, fixed.z);
       this.camDist += (cfg.CAM_DIST_FOOT - this.camDist) * 4 * dt;
 
@@ -153,7 +155,7 @@ export class Player {
       this.armL.rotation.x = -s * 0.7;
 
       // holding a gun: right arm + gun aim along camera
-      const aiming = w.weapons.key !== 'fist';
+      const aiming = !w.inInterior && w.weapons.key !== 'fist';
       this.gun.visible = aiming;
       this.armR.rotation.x = aiming ? -1.35 - this.camPitch * 0.5 : s * 0.7;
       if (ix || iz) { /* body faces run direction */ }
@@ -174,7 +176,7 @@ export class Player {
     // pull the camera in if a building is between it and the player
     let fx3 = cx - this.pos.x, fz3 = cz - this.pos.z;
     const cdist = Math.hypot(fx3, fz3) || 1;
-    const wallD = w.city.rayWallDist(this.pos.x, this.pos.z, fx3 / cdist, fz3 / cdist, cdist);
+    const wallD = w.inInterior ? cdist : w.city.rayWallDist(this.pos.x, this.pos.z, fx3 / cdist, fz3 / cdist, cdist);
     const k = wallD < cdist ? Math.max(0.25, wallD / cdist) : 1;
 
     const cam = w.camera;

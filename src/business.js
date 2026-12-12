@@ -1,0 +1,296 @@
+import * as THREE from 'three';
+import { CAFE, canAfford, createBusinessRecord, propertyTerms } from './business-model.js';
+import { CafeInterior } from './interior.js';
+
+const SAVE_KEY = 'city-tycoon-save-v1';
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+export class BusinessManager {
+  constructor(world, cityMesh) {
+    this.world = world;
+    this.cityMesh = cityMesh;
+    this.records = {};
+    this.interior = null;
+    this.activeProperty = null;
+    this.offerProperty = null;
+    this.properties = this.findProperties();
+    this.signs = new Map();
+    this.createSigns();
+    this.createOfferDialog();
+    this.restoreSave();
+  }
+
+  findProperties() {
+    const city = this.world.city;
+    const candidates = [];
+    for (let i = 0; i < city.buildings.length; i++) {
+      const b = city.buildings[i];
+      if (b.district !== 0 && b.district !== 1) continue;
+      const minX = b.x - b.w / 2, maxX = b.x + b.w / 2;
+      const minZ = b.z - b.d / 2, maxZ = b.z + b.d / 2;
+      let best = null, bestDistance = Infinity;
+      for (const [tx, tz] of city.sidewalkTiles) {
+        const x = (tx + 0.5) * city.TILE;
+        const z = (tz + 0.5) * city.TILE;
+        const edgeX = clamp(x, minX, maxX);
+        const edgeZ = clamp(z, minZ, maxZ);
+        const distance = Math.hypot(x - edgeX, z - edgeZ);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = { x, z };
+        }
+      }
+      if (!best || bestDistance > 12.5) continue;
+      const dx = best.x - b.x, dz = best.z - b.z;
+      let sign;
+      if (Math.abs(dx) > Math.abs(dz)) {
+        sign = {
+          x: dx >= 0 ? maxX + 0.12 : minX - 0.12,
+          z: clamp(best.z, minZ + 0.6, maxZ - 0.6),
+        };
+      } else {
+        sign = {
+          x: clamp(best.x, minX + 0.6, maxX - 0.6),
+          z: dz >= 0 ? maxZ + 0.12 : minZ - 0.12,
+        };
+      }
+      candidates.push({
+        id: String(i),
+        index: i,
+        building: b,
+        door: best,
+        sign,
+        terms: propertyTerms(b),
+      });
+    }
+    candidates.sort((a, b) =>
+      Math.hypot(a.door.x - city.spawn.x, a.door.z - city.spawn.z) -
+      Math.hypot(b.door.x - city.spawn.x, b.door.z - city.spawn.z));
+    return candidates.slice(0, 42);
+  }
+
+  createSigns() {
+    for (const property of this.properties) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 160;
+      const texture = new THREE.CanvasTexture(canvas);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: texture, transparent: true, depthWrite: false,
+      }));
+      sprite.position.set(property.sign.x, 2.7, property.sign.z);
+      sprite.scale.set(4.2, 1.3, 1);
+      property.canvas = canvas;
+      property.texture = texture;
+      property.sprite = sprite;
+      this.world.scene.add(sprite);
+      this.signs.set(property.id, sprite);
+      this.updateSign(property);
+    }
+  }
+
+  updateSign(property) {
+    const ctx = property.canvas.getContext('2d');
+    const record = this.records[property.id];
+    ctx.clearRect(0, 0, 512, 160);
+    ctx.fillStyle = record ? '#164b3a' : '#24333d';
+    ctx.fillRect(0, 0, 512, 160);
+    ctx.fillStyle = record ? '#7bf0b4' : '#f0bf63';
+    ctx.fillRect(0, 0, 512, 11);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 52px Segoe UI, sans-serif';
+    ctx.fillText(record ? 'SENİN KAFEN' : 'KİRALIK  •  SATILIK', 256, 82);
+    property.texture.needsUpdate = true;
+  }
+
+  createOfferDialog() {
+    const style = document.createElement('style');
+    style.textContent = `
+      #ct-offer{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;
+        padding:18px;background:rgba(5,9,13,.78);font-family:Segoe UI,system-ui,sans-serif}
+      #ct-offer .panel{width:min(460px,100%);padding:24px;border:1px solid rgba(240,191,99,.55);
+        border-radius:16px;background:linear-gradient(145deg,#202b31,#10171c);box-shadow:0 24px 80px #0009;color:#f5f1e8}
+      #ct-offer h2{font-size:26px;margin:0 0 8px;color:#f1c36f}
+      #ct-offer p{color:#b8c4c7;line-height:1.5;margin:8px 0 18px}
+      #ct-offer .prices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+      #ct-offer .price{padding:12px;border-radius:10px;background:#ffffff0c}
+      #ct-offer .price small{display:block;color:#9eacb0;margin-bottom:5px}
+      #ct-offer .price strong{font-size:21px;color:#fff}
+      #ct-offer .actions{display:flex;gap:10px;flex-wrap:wrap}
+      #ct-offer button{flex:1;min-width:110px;padding:12px 14px;border:0;border-radius:9px;
+        font-weight:700;font-size:15px;cursor:pointer}
+      #ct-offer .rent{background:#e4b65e;color:#172025}
+      #ct-offer .buy{background:#67c99b;color:#10221b}
+      #ct-offer .cancel{background:#39464c;color:#edf3f4}
+      @media(max-width:420px){#ct-offer .panel{padding:18px}#ct-offer h2{font-size:22px}}
+    `;
+    document.head.appendChild(style);
+    this.dialog = document.createElement('div');
+    this.dialog.id = 'ct-offer';
+    this.dialog.innerHTML = `
+      <div class="panel" role="dialog" aria-modal="true" aria-labelledby="ct-offer-title">
+        <h2 id="ct-offer-title">Boş dükkân</h2>
+        <p>Bu dükkânı kiralayarak veya satın alarak kendi kafeni açabilirsin. İşletmeye girip müşterilere satış yapabilirsin.</p>
+        <div class="prices">
+          <div class="price"><small>İlk dönem kira</small><strong id="ct-rent-price"></strong></div>
+          <div class="price"><small>Satın alma</small><strong id="ct-buy-price"></strong></div>
+        </div>
+        <div class="actions">
+          <button type="button" class="rent" id="ct-rent">Kirala</button>
+          <button type="button" class="buy" id="ct-buy">Satın al</button>
+          <button type="button" class="cancel" id="ct-cancel">Vazgeç</button>
+        </div>
+      </div>`;
+    document.body.appendChild(this.dialog);
+    this.dialog.querySelector('#ct-cancel').addEventListener('click', () => this.closeOffer());
+    this.dialog.querySelector('#ct-rent').addEventListener('click', () => this.acquire('rent'));
+    this.dialog.querySelector('#ct-buy').addEventListener('click', () => this.acquire('buy'));
+  }
+
+  restoreSave() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved && typeof saved === 'object') {
+          this.records = saved.businesses && typeof saved.businesses === 'object' ? saved.businesses : {};
+          this.world.cash = Number.isFinite(saved.cash) ? Math.max(0, saved.cash) : CAFE.startingCash;
+        } else this.world.cash = CAFE.startingCash;
+      } else this.world.cash = CAFE.startingCash;
+    } catch {
+      this.records = {};
+      this.world.cash = CAFE.startingCash;
+    }
+    for (const property of this.properties) this.updateSign(property);
+    this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+  }
+
+  save() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        cash: this.world.cash,
+        businesses: this.records,
+      }));
+    } catch {
+      this.world.hud.toast('Kayıt yapılamadı. Tarayıcı depolama alanını kontrol et.');
+    }
+  }
+
+  nearestProperty(maxDistance = 7.5) {
+    if (this.world.player.vehicle || this.world.inInterior) return null;
+    const p = this.world.player.pos;
+    let best = null, bestDistance = maxDistance;
+    for (const property of this.properties) {
+      const d = Math.hypot(p.x - property.door.x, p.z - property.door.z);
+      if (d < bestDistance) { best = property; bestDistance = d; }
+    }
+    return best ? { property: best, distance: bestDistance } : null;
+  }
+
+  update(dt) {
+    if (this.interior) {
+      this.interior.update(dt);
+      this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+      return true;
+    }
+    const near = this.nearestProperty();
+    if (near) {
+      const owned = !!this.records[near.property.id];
+      this.world.hud.hint(owned ? 'E — İşletmene gir' : 'E — Dükkânı kirala / satın al');
+    } else {
+      this.world.hud.hint('');
+    }
+    return false;
+  }
+
+  handleInteract() {
+    if (this.interior) {
+      const result = this.interior.interact();
+      if (result.action === 'exit') {
+        this.exit();
+      } else if (result.action === 'sale') {
+        this.world.addCash(result.revenue);
+        this.save();
+        this.world.hud.toast('Satış tamamlandı: +$' + result.revenue);
+      } else if (result.action === 'restock') {
+        this.save();
+        this.world.hud.toast('Stok yenilendi: +' + result.amount + ' ürün');
+      } else if (result.action === 'message') {
+        this.world.hud.toast(result.text);
+      }
+      return true;
+    }
+    if (this.dialog?.style.display === 'flex') return true;
+    const near = this.nearestProperty();
+    if (!near) return false;
+    const property = near.property;
+    if (this.records[property.id]) {
+      this.enter(property);
+    } else {
+      this.openOffer(property);
+    }
+    return true;
+  }
+
+  openOffer(property) {
+    this.offerProperty = property;
+    this.dialog.querySelector('#ct-rent-price').textContent = '$' + property.terms.rent.toLocaleString('tr-TR');
+    this.dialog.querySelector('#ct-buy-price').textContent = '$' + property.terms.purchase.toLocaleString('tr-TR');
+    this.dialog.style.display = 'flex';
+  }
+
+  closeOffer() {
+    if (this.dialog) this.dialog.style.display = 'none';
+    this.offerProperty = null;
+  }
+
+  acquire(mode) {
+    const property = this.offerProperty;
+    if (!property) return;
+    const cost = mode === 'rent' ? property.terms.rent : property.terms.purchase;
+    if (!canAfford(this.world.cash, cost)) {
+      this.world.hud.toast('Yeterli paran yok. Gerekli tutar: $' + cost.toLocaleString('tr-TR'));
+      return;
+    }
+    this.world.cash -= cost;
+    this.records[property.id] = createBusinessRecord(mode);
+    this.closeOffer();
+    this.updateSign(property);
+    this.save();
+    this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+    this.world.hud.toast(mode === 'rent' ? 'Dükkânı kiraladın. Kafen hazır!' : 'Dükkânı satın aldın. Kafen hazır!');
+    this.enter(property);
+  }
+
+  enter(property) {
+    this.closeOffer();
+    this.activeProperty = property;
+    this.world.player.pos.set(property.door.x, 0, property.door.z);
+    this.world.player.vehicle = null;
+    this.world.player.mesh.visible = true;
+    this.world.player.gun.visible = false;
+    this.world.hud.setWeapon(null);
+    this.world.hud.hint('');
+    const mapbox = document.getElementById('mapbox');
+    if (mapbox) mapbox.style.display = 'none';
+    this.interior = new CafeInterior(this.world, property, this.records[property.id], (record) => {
+      this.records[property.id] = record;
+      this.save();
+    });
+    this.world.interior = this.interior;
+  }
+
+  exit() {
+    if (!this.interior) return;
+    this.interior.close();
+    this.interior = null;
+    this.world.interior = null;
+    this.activeProperty = null;
+    const mapbox = document.getElementById('mapbox');
+    if (mapbox) mapbox.style.display = '';
+    this.world.hud.setWeapon(this.world.weapons.weapon.name);
+    this.world.hud.setCash(this.world.cash, this.world.pendingCash);
+    this.save();
+  }
+}

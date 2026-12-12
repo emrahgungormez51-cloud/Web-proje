@@ -1,0 +1,247 @@
+import * as THREE from 'three';
+import { CAFE, applySale, applyRestock } from './business-model.js';
+
+const mat = (color, roughness = 0.82) => new THREE.MeshLambertMaterial({ color });
+
+function box(group, width, height, depth, x, y, z, material) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  return mesh;
+}
+
+export class CafeInterior {
+  constructor(world, property, record, onChange) {
+    this.world = world;
+    this.property = property;
+    this.record = record;
+    this.onChange = onChange;
+    this.customer = null;
+    this.spawnTimer = 5;
+    this.closed = false;
+    this.previousPosition = world.player.pos.clone();
+    this.previousYaw = world.player.camYaw;
+    this.previousPitch = world.player.camPitch;
+    this.previousDistance = world.player.camDist;
+    this.sceneState = world.scene.children.map((object) => ({ object, visible: object.visible }));
+    this.previousBackground = world.scene.background?.clone?.() ?? world.scene.background;
+    this.previousFog = world.scene.fog?.clone?.() ?? world.scene.fog;
+    for (const { object } of this.sceneState) object.visible = object === world.player.mesh;
+    world.scene.background = new THREE.Color(0x20252b);
+    world.scene.fog = new THREE.Fog(0x20252b, 28, 62);
+    this.group = new THREE.Group();
+    this.group.name = 'city-tycoon-cafe-interior';
+    world.scene.add(this.group);
+    this.buildRoom();
+    world.inInterior = true;
+    world.player.vehicle = null;
+    world.player.mesh.visible = true;
+    world.player.pos.set(0, 0, 5.6);
+    world.player.heading = Math.PI;
+    world.player.camYaw = 0;
+    world.player.camPitch = 0.22;
+    world.player.camDist = 5.3;
+  }
+
+  buildRoom() {
+    const g = this.group;
+    const floor = mat(0x9b8a73), wall = mat(0xe8dfcc), dark = mat(0x30343a);
+    const wood = mat(0x79553a), metal = mat(0x59636b), glass = new THREE.MeshLambertMaterial({ color: 0x8bb7ca, transparent: true, opacity: 0.34 });
+    box(g, 14, 0.25, 18, 0, -0.18, 0, floor);
+    box(g, 14, 5.6, 0.25, 0, 2.62, -9, wall);
+    box(g, 0.25, 5.6, 18, -7, 2.62, 0, wall);
+    box(g, 0.25, 5.6, 18, 7, 2.62, 0, wall);
+    // Front facade deliberately has a wide doorway.
+    box(g, 4.2, 5.6, 0.25, -4.9, 2.62, 9, wall);
+    box(g, 4.2, 5.6, 0.25, 4.9, 2.62, 9, wall);
+    box(g, 5.8, 0.45, 0.25, 0, 5.15, 9, wall);
+    box(g, 0.16, 2.7, 0.12, -2.8, 1.35, 8.84, dark);
+    box(g, 0.16, 2.7, 0.12, 2.8, 1.35, 8.84, dark);
+    box(g, 5.5, 0.12, 0.12, 0, 2.7, 8.84, dark);
+    const door = box(g, 2.55, 2.55, 0.08, 0, 1.28, 8.9, glass);
+    door.material.side = THREE.DoubleSide;
+
+    // Service counter and a recognizable cash register.
+    box(g, 5.2, 1.05, 0.95, 0, 0.52, -2.15, wood);
+    box(g, 1.0, 0.34, 0.7, 0.65, 1.2, -2.12, dark);
+    box(g, 0.48, 0.12, 0.34, 0.65, 1.43, -2.12, metal);
+    box(g, 0.32, 0.2, 0.3, 0.65, 1.38, -2.12, mat(0x65a6b5));
+    // Coffee machine, display and shelving.
+    box(g, 1.35, 1.3, 0.8, -2.2, 1.2, -3.05, metal);
+    box(g, 1.55, 0.12, 0.95, -2.2, 1.87, -3.05, dark);
+    box(g, 0.24, 0.34, 0.22, -2.2, 2.05, -3.05, mat(0xb7c7c8));
+    box(g, 1.2, 2.5, 0.7, -5.8, 1.25, -0.6, wood);
+    for (let y = 0.55; y < 2.4; y += 0.62) box(g, 1.25, 0.09, 0.76, -5.8, y, -0.6, dark);
+    // Customer tables and chairs.
+    for (const [x, z] of [[4.1, -5.8], [4.1, 0.4]]) {
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.12, 18), wood);
+      top.position.set(x, 0.92, z); g.add(top);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.9, 8), metal);
+      leg.position.set(x, 0.42, z); g.add(leg);
+      for (const side of [-1, 1]) box(g, 0.62, 0.12, 0.62, x + side * 1.18, 0.58, z, wood);
+    }
+    // A clean ceiling, warm light and ambient fill.
+    box(g, 13.7, 0.18, 17.7, 0, 5.5, 0, mat(0xd4c8b4));
+    const ambient = new THREE.AmbientLight(0xffe6c2, 1.6);
+    const lamp = new THREE.PointLight(0xffd09a, 75, 24, 2);
+    lamp.position.set(0, 4.6, -1);
+    g.add(ambient, lamp);
+    const frontLamp = new THREE.PointLight(0xe3f2ff, 28, 12, 2);
+    frontLamp.position.set(0, 3.8, 6);
+    g.add(frontLamp);
+    this.registerPosition = new THREE.Vector3(0.65, 0, -1.7);
+    this.stockPosition = new THREE.Vector3(-5.0, 0, -0.6);
+    this.doorPosition = new THREE.Vector3(0, 0, 7.8);
+    this.makeSign('CITY CAFE', 0, 3.55, -8.84, 0);
+  }
+
+  makeSign(text, x, y, z, rotation = 0) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#26333a'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#e6b65c'; ctx.fillRect(0, 0, c.width, 9);
+    ctx.fillStyle = '#fff4d9';
+    ctx.font = 'bold 58px Segoe UI, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 68);
+    const texture = new THREE.CanvasTexture(c);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture }));
+    sprite.position.set(x, y, z);
+    sprite.scale.set(4.6, 1.15, 1);
+    sprite.material.rotation = rotation;
+    this.group.add(sprite);
+  }
+
+  distanceTo(x, z, point) { return Math.hypot(x - point.x, z - point.z); }
+
+  collideCircle(x, z, radius) {
+    let nx = Math.max(-6.35 + radius, Math.min(6.35 - radius, x));
+    let nz = Math.max(-8.1 + radius, Math.min(8.0 - radius, z));
+    // Counter collision.
+    const inCounter = Math.abs(nx) < 2.9 + radius && Math.abs(nz + 2.15) < 0.72 + radius;
+    if (inCounter) {
+      const old = this.world.player.pos;
+      nx = old.x; nz = old.z;
+    }
+    // Stock shelf collision.
+    const inShelf = Math.abs(nx + 5.8) < 0.9 + radius && Math.abs(nz + 0.6) < 0.6 + radius;
+    if (inShelf) {
+      const old = this.world.player.pos;
+      nx = old.x; nz = old.z;
+    }
+    return { x: nx, z: nz };
+  }
+
+  atDoor() {
+    return this.distanceTo(this.world.player.pos.x, this.world.player.pos.z, this.doorPosition) < 2.8;
+  }
+
+  interact() {
+    const p = this.world.player.pos;
+    if (this.atDoor()) return { action: 'exit' };
+    if (this.distanceTo(p.x, p.z, this.registerPosition) < 3.0) {
+      if (!this.customer || this.customer.state !== 'waiting') return { action: 'message', text: 'Henüz sipariş bekleyen müşteri yok.' };
+      const result = applySale(this.record);
+      if (!result.ok) return { action: 'message', text: 'Stok bitti. Depodan ürün yenile.' };
+      this.record = result.record;
+      this.customer.state = 'leaving';
+      this.customer.targetZ = 8.0;
+      this.onChange(this.record);
+      return { action: 'sale', revenue: result.revenue };
+    }
+    if (this.distanceTo(p.x, p.z, this.stockPosition) < 2.5) {
+      const result = applyRestock(this.record, this.world.cash);
+      if (!result.ok) {
+        const messages = {
+          'stock-full': 'Stok zaten dolu.',
+          'insufficient-funds': 'Stok yenilemek için $300 gerekiyor.',
+        };
+        return { action: 'message', text: messages[result.reason] || 'Stok yenilenemedi.' };
+      }
+      this.record = result.record;
+      this.world.cash = result.cash;
+      this.onChange(this.record);
+      return { action: 'restock', amount: result.amount };
+    }
+    return { action: 'message', text: 'Kasa, stok rafı veya giriş kapısına yaklaş.' };
+  }
+
+  spawnCustomer() {
+    const customer = new THREE.Group();
+    const skin = mat(0xc58f70), shirt = mat([0x547b98, 0x7b8f62, 0x9b6d58, 0x8a759e][Math.floor(Math.random() * 4)]);
+    const legs = mat(0x303846);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.82, 8), shirt);
+    torso.position.y = 1.08; customer.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), skin);
+    head.position.y = 1.68; customer.add(head);
+    for (const x of [-0.12, 0.12]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.62, 0.17), legs);
+      leg.position.set(x, 0.31, 0); customer.add(leg);
+    }
+    customer.position.set(0, 0, 7.25);
+    this.group.add(customer);
+    this.customer = { mesh: customer, state: 'walking', wait: 0, targetZ: -0.85 };
+  }
+
+  update(dt) {
+    if (this.closed) return;
+    if (!this.customer) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) {
+        this.spawnTimer = 10 + Math.random() * 5;
+        if (this.record.stock > 0) this.spawnCustomer();
+      }
+      this.world.hud.hint('E: İşletmeden çık');
+      return;
+    }
+    const c = this.customer;
+    if (c.state === 'walking') {
+      const dz = c.targetZ - c.mesh.position.z;
+      const step = Math.sign(dz) * Math.min(Math.abs(dz), dt * 1.35);
+      c.mesh.position.z += step;
+      if (Math.abs(dz) < 0.08) {
+        c.state = 'waiting';
+        c.wait = 35;
+      }
+    } else if (c.state === 'waiting') {
+      c.wait -= dt;
+      if (c.wait <= 0) {
+        c.state = 'leaving';
+        c.targetZ = 8;
+      }
+      this.world.hud.hint('Kasada E ile müşteriye satış yap');
+    } else if (c.state === 'leaving') {
+      const dz = c.targetZ - c.mesh.position.z;
+      c.mesh.position.z += Math.sign(dz) * Math.min(Math.abs(dz), dt * 1.8);
+      if (Math.abs(dz) < 0.12) {
+        this.group.remove(c.mesh);
+        this.customer = null;
+        this.spawnTimer = 4;
+      }
+    }
+  }
+
+  close() {
+    if (this.closed) return;
+    this.closed = true;
+    this.world.scene.remove(this.group);
+    this.group.traverse((obj) => {
+      obj.geometry?.dispose?.();
+      if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose?.());
+      else obj.material?.dispose?.();
+    });
+    for (const { object, visible } of this.sceneState) object.visible = visible;
+    this.world.scene.background = this.previousBackground;
+    this.world.scene.fog = this.previousFog;
+    this.world.inInterior = false;
+    this.world.player.pos.copy(this.previousPosition);
+    this.world.player.camYaw = this.previousYaw;
+    this.world.player.camPitch = this.previousPitch;
+    this.world.player.camDist = this.previousDistance;
+    this.world.player.mesh.visible = true;
+    this.world.hud.hint('');
+  }
+}
