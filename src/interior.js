@@ -368,15 +368,28 @@ export class CafeInterior {
     const rightArm = leftArm.clone();
     leftArm.position.set(-0.3, 1.08, 0); rightArm.position.set(0.3, 1.08, 0);
     customer.add(leftLeg, rightLeg, leftArm, rightArm);
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.075, 0.16, 10), mat(0xf0e6d2));
-    cup.position.set(0.38, 0.9, 0.12); cup.visible = false; customer.add(cup);
+    // A visible, customer-owned order: ceramic coffee cup with handle and a pastry.
+    const cupGroup = new THREE.Group();
+    const cupBody = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.068, 0.17, 16), new THREE.MeshStandardMaterial({ color: 0xf2e8d7, roughness: 0.28 }));
+    const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.073, 16), new THREE.MeshStandardMaterial({ color: 0x4b2818, roughness: 0.24 }));
+    coffee.rotation.x = -Math.PI / 2; coffee.position.y = 0.087;
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.012, 8, 16), new THREE.MeshStandardMaterial({ color: 0xf2e8d7, roughness: 0.3 }));
+    handle.position.set(0.085, 0.015, 0); handle.rotation.y = Math.PI / 2;
+    cupGroup.add(cupBody, coffee, handle);
+    cupGroup.position.set(0.35, 0.98, 0.14); cupGroup.visible = false; customer.add(cupGroup);
+    const pastry = new THREE.Group();
+    const wrapper = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.13, 12), new THREE.MeshStandardMaterial({ color: 0xd58a42, roughness: 0.78 }));
+    const frosting = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 10), new THREE.MeshStandardMaterial({ color: 0xf1d4a4, roughness: 0.72 }));
+    frosting.position.y = 0.09;
+    pastry.add(wrapper, frosting);
+    pastry.position.set(-0.34, 0.98, 0.14); pastry.visible = false; customer.add(pastry);
     customer.position.set(0, 0, 7.25);
     this.group.add(customer);
     const seat = Math.random() < 0.5 ? { x: 2.92, z: -5.8 } : { x: 2.92, z: 0.4 };
     this.customer = {
       mesh: customer, state: 'entering', wait: 0,
       target: { x: 0, z: -0.85 }, seat,
-      legs: [leftLeg, rightLeg], arms: [leftArm, rightArm], cup,
+      legs: [leftLeg, rightLeg], arms: [leftArm, rightArm], cup: cupGroup, pastry,
       phase: Math.random() * 6,
     };
   }
@@ -575,6 +588,7 @@ export class CafeInterior {
         c.state = 'eating';
         c.wait = 7 + Math.random() * 5;
         c.cup.visible = true;
+        c.pastry.visible = true;
         c.mesh.position.y = -0.3;
         c.legs[0].rotation.x = -0.95;
         c.legs[1].rotation.x = -0.95;
@@ -585,8 +599,13 @@ export class CafeInterior {
       c.mesh.position.y = -0.3 + Math.sin(performance.now() * 0.004) * 0.012;
       c.arms[0].rotation.x = -0.7 + Math.sin(performance.now() * 0.006) * 0.12;
       c.arms[1].rotation.x = -0.7 + Math.sin(performance.now() * 0.006 + 1) * 0.12;
+      const consumed = THREE.MathUtils.clamp(1 - c.wait / 4, 0, 1);
+      c.pastry.scale.setScalar(Math.max(0.04, 1 - consumed));
+      c.cup.position.y = 0.98 + (Math.sin(performance.now() * 0.003) > 0.82 ? 0.12 : 0);
       if (c.wait <= 0) {
         c.cup.visible = false;
+        c.pastry.visible = false;
+        c.pastry.scale.setScalar(1);
         c.mesh.position.y = 0;
         c.legs[0].rotation.x = 0;
         c.legs[1].rotation.x = 0;
