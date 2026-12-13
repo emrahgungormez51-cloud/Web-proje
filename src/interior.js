@@ -212,8 +212,6 @@ export class CafeInterior {
     this.record = result.record;
     this.onChange(this.record);
     this.world.addCash(result.revenue);
-    this.customer.state = 'leaving';
-    this.customer.target = { x: 0, z: 8.2 };
     this.world.hud.toast('Müşteri ödeme yaptı: +
     const customer = new THREE.Group();
     const skin = mat([0xc58f70, 0x9b6d52, 0xe0b394][Math.floor(Math.random() * 3)]);
@@ -677,6 +675,8 @@ export class CafeInterior {
   }
 }
  + result.revenue);
+    this.customer.state = 'leaving';
+    this.customer.target = { x: 0, z: 8.2 };
     return true;
   }
 
