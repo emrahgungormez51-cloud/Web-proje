@@ -79,16 +79,23 @@ export class BusinessManager {
       const canvas = document.createElement('canvas');
       canvas.width = 512; canvas.height = 160;
       const texture = new THREE.CanvasTexture(canvas);
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: texture, transparent: true, depthWrite: false,
-      }));
-      sprite.position.set(property.sign.x, 2.7, property.sign.z);
-      sprite.scale.set(4.2, 1.3, 1);
+      const material = new THREE.MeshStandardMaterial({
+        map: texture, transparent: true, side: THREE.DoubleSide,
+        roughness: 0.72, metalness: 0.08, emissive: 0x202020,
+      });
+      const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.3), material);
+      const sideX = Math.abs(property.sign.x - property.building.x) > Math.abs(property.sign.z - property.building.z);
+      if (sideX) signMesh.rotation.y = property.sign.x >= property.building.x ? Math.PI / 2 : -Math.PI / 2;
+      else signMesh.rotation.y = property.sign.z >= property.building.z ? 0 : Math.PI;
+      const nx = sideX ? Math.sign(property.sign.x - property.building.x) : 0;
+      const nz = sideX ? 0 : Math.sign(property.sign.z - property.building.z);
+      signMesh.position.set(property.sign.x + nx * 0.09, 2.7, property.sign.z + nz * 0.09);
+      signMesh.castShadow = true;
       property.canvas = canvas;
       property.texture = texture;
-      property.sprite = sprite;
-      this.world.scene.add(sprite);
-      this.signs.set(property.id, sprite);
+      property.sprite = signMesh;
+      this.world.scene.add(signMesh);
+      this.signs.set(property.id, signMesh);
       this.updateSign(property);
     }
   }
