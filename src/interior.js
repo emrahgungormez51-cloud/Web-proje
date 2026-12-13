@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CAFE, DECOR_CATALOG, applySale, applyRestock } from './business-model.js';
+import { createAnimatedHuman } from './character-assets.js?v=202612131220';
 
 const mat = (color, roughness = 0.82) => new THREE.MeshLambertMaterial({ color });
 
@@ -368,6 +369,7 @@ export class CafeInterior {
     const rightArm = leftArm.clone();
     leftArm.position.set(-0.3, 1.08, 0); rightArm.position.set(0.3, 1.08, 0);
     customer.add(leftLeg, rightLeg, leftArm, rightArm);
+    const fallbackBody = [...customer.children];
     // A visible, customer-owned order: ceramic coffee cup with handle and a pastry.
     const cupGroup = new THREE.Group();
     const cupBody = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.068, 0.17, 16), new THREE.MeshStandardMaterial({ color: 0xf2e8d7, roughness: 0.28 }));
@@ -389,9 +391,17 @@ export class CafeInterior {
     this.customer = {
       mesh: customer, state: 'entering', wait: 0,
       target: { x: 0, z: -0.85 }, seat,
-      legs: [leftLeg, rightLeg], arms: [leftArm, rightArm], cup: cupGroup, pastry,
+      legs: [leftLeg, rightLeg], arms: [leftArm, rightArm], cup: cupGroup, pastry, fallbackBody,
       phase: Math.random() * 6,
     };
+    const spawned = this.customer;
+    createAnimatedHuman(11 + Math.floor(Math.random() * 17), 1.78).then(human => {
+      if (!human || this.closed || this.customer !== spawned) { human?.dispose(); return; }
+      for (const part of spawned.fallbackBody) part.visible = false;
+      spawned.mesh.add(human.root);
+      spawned.animatedHuman = human;
+      human.play('walk', 0);
+    }).catch(error => console.warn('[CITY TYCOON] Customer model failed:', error));
   }
 
   buildStaff() {
@@ -590,6 +600,7 @@ export class CafeInterior {
       c.mesh.position.z += dz / distance * step;
       c.mesh.rotation.y = Math.atan2(dx, dz);
       c.phase += dt * speed * 2.5;
+      c.animatedHuman?.play(speed > 2 ? 'run' : 'walk');
       const swing = Math.sin(c.phase) * 0.55;
       c.legs[0].rotation.x = swing;
       c.legs[1].rotation.x = -swing;
@@ -597,6 +608,12 @@ export class CafeInterior {
       c.arms[1].rotation.x = swing * 0.7;
       return false;
     };
+
+    if (c.animatedHuman) {
+      const moving = ['entering', 'leaving'].includes(c.state) || c.state === 'to-seat';
+      c.animatedHuman.play(moving ? 'walk' : 'idle');
+      c.animatedHuman.update(dt);
+    }
 
     if (c.state === 'entering') {
       if (moveTo(c.target, 1.45)) {
