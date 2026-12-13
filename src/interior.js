@@ -33,6 +33,7 @@ export class CafeInterior {
     world.scene.fog = new THREE.Fog(0x20252b, 28, 62);
     this.group = new THREE.Group();
     this.group.name = 'city-tycoon-cafe-interior';
+    this.cameraBounds = { minX: -6.35, maxX: 6.35, minZ: -8.35, maxZ: 8.25, minY: 1.2, maxY: 4.95 };
     world.scene.add(this.group);
     this.buildRoom();
     this.furniture = new Map();
