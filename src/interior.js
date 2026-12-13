@@ -472,6 +472,35 @@ export class CafeInterior {
     return this.getPlacement(itemId, rotation, { x: point.x, z: point.z });
   }
 
+  setPlacementPreview(itemId, placement) {
+    if (!itemId || !placement || !Number.isFinite(placement.x) || !Number.isFinite(placement.z)) {
+      if (this.furniture.has('__preview__')) this.removeDecoration('__preview__');
+      return;
+    }
+    let ghost = this.furniture.get('__preview__');
+    if (!ghost || ghost.userData.itemId !== itemId) {
+      if (ghost) this.removeDecoration('__preview__');
+      const item = { id: '__preview__', itemId, x: placement.x, z: placement.z, rotation: placement.rotation || 0 };
+      ghost = this.addDecoration(item);
+      if (!ghost) return;
+      ghost.userData.itemId = itemId;
+      ghost.traverse((object) => {
+        if (!object.isMesh || !object.material) return;
+        const source = object.material;
+        object.material = source.clone();
+        object.material.transparent = true;
+        object.material.opacity = 0.48;
+        object.material.depthWrite = false;
+      });
+    }
+    ghost.position.set(placement.x, 0, placement.z);
+    ghost.rotation.y = placement.rotation || 0;
+    ghost.traverse((object) => {
+      if (object.isMesh && object.material?.color)
+        object.material.color.setHex(placement.ok ? 0x68e59b : 0xf05252);
+    });
+  }
+
   addDecoration(item) {
     const group = new THREE.Group();
     const wood = mat(0x80583a), dark = mat(0x343a40), fabric = mat(0x547b98);
