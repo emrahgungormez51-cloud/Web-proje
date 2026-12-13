@@ -69,10 +69,10 @@ function buildClips(gltf, entry) {
   if (source.length > 1) return source;
   if (!source.length) return [];
   const timeline = source[0];
-  const ranges = entry.animations || [];
+  const ranges = entry.animations || entry.animation?.clips || entry.animation?.ranges || [];
   if (ranges.length && typeof ranges[0] === 'object') {
     return ranges.map(range => THREE.AnimationUtils.subclip(
-      timeline, range.name, range.from, range.to + 1, entry.fps || 30
+      timeline, range.name, range.from, range.to + 1, entry.fps || entry.animation?.fps || 30
     ));
   }
   return source;
