@@ -216,7 +216,17 @@ export class BusinessManager {
       '#ct-staff .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
       '#ct-staff button{border:1px solid #ffffff2b;border-radius:9px;padding:12px;background:#293840;color:#fff;font-weight:700}' +
       '#ct-staff #ct-hire{background:#b9873c;color:#182027}#ct-staff #ct-staff-close{grid-column:1/-1;background:#3b464c}';
+    style.textContent += '#ct-staff-open{position:fixed;z-index:45;right:16px;top:46%;display:none;padding:13px 16px;' +
+      'border:1px solid #e6b65c;border-radius:12px;background:rgba(25,39,45,.96);color:#fff;' +
+      'font:700 14px system-ui,sans-serif;box-shadow:0 5px 18px #0008;touch-action:manipulation}' +
+      '#ct-staff-open:active{transform:scale(.97);background:#b9873c;color:#182027}';
     document.head.appendChild(style);
+    this.staffOpenButton = document.createElement('button');
+    this.staffOpenButton.id = 'ct-staff-open';
+    this.staffOpenButton.type = 'button';
+    this.staffOpenButton.textContent = 'PERSONEL';
+    this.staffOpenButton.addEventListener('click', () => this.toggleStaff());
+    document.body.appendChild(this.staffOpenButton);
     this.staffPanel = document.createElement('section');
     this.staffPanel.id = 'ct-staff';
     this.staffPanel.innerHTML = '<h3>PERSONEL YÖNETİMİ</h3>' +
@@ -503,6 +513,7 @@ export class BusinessManager {
     this.world.player.pos.z = 4.4;
     this.world.player.mesh.position.copy(this.world.player.pos);
     this.world.interior = this.interior;
+    this.staffOpenButton.style.display = 'block';
   }
 
   exit() {
@@ -511,6 +522,8 @@ export class BusinessManager {
     this.interior = null;
     this.world.interior = null;
     this.activeProperty = null;
+    this.staffPanel.style.display = 'none';
+    this.staffOpenButton.style.display = 'none';
     this.closeDecorPanel();
     const mapbox = document.getElementById('mapbox');
     if (mapbox) mapbox.style.display = '';
