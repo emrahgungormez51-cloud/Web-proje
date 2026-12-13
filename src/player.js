@@ -2,6 +2,7 @@
 // orbit camera. Movement is camera-relative on foot; while driving the camera
 // eases in behind the car's heading with the mouse adding a temporary offset.
 import * as THREE from 'three';
+import { createAnimatedHuman } from './character-assets.js';
 
 export class Player {
   constructor(world, x, z) {
@@ -57,7 +58,15 @@ export class Player {
     }
     g.position.copy(this.pos);
     this.mesh = g;
+    this.fallbackParts = [...g.children];
     this.world.scene.add(g);
+    createAnimatedHuman(27, 1.78).then(human => {
+      if (!human || !this.mesh) { human?.dispose(); return; }
+      for (const part of this.fallbackParts) if (part !== this.gun) part.visible = false;
+      this.mesh.add(human.root);
+      this.animatedHuman = human;
+      human.play('idle', 0);
+    }).catch(error => console.warn('[CITY TYCOON] Player model failed:', error));
   }
 
   recoil(amount) { this.recoilT = Math.min(1, this.recoilT + amount * 0.12); }
@@ -177,6 +186,12 @@ export class Player {
 
       this.mesh.position.copy(this.pos);
       this.mesh.rotation.y = this.heading;
+    }
+
+    if (this.animatedHuman) {
+      const moving = !this.vehicle && Math.hypot(this.velX, this.velZ) > 0.18;
+      this.animatedHuman.play(moving ? (Math.hypot(this.velX, this.velZ) > 4 ? 'run' : 'walk') : 'idle');
+      this.animatedHuman.update(dt);
     }
 
     // ---- place the camera ----
