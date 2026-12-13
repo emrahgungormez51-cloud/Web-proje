@@ -141,6 +141,34 @@
   <p>Esc / P — resume &nbsp;·&nbsp; M — mute</p>
 </div>
 
+<script>
+  // Never leave the player on the endless "Generating city" screen when a
+  // module fails to download or parse. Show a readable startup error instead.
+  (() => {
+    const showBootError = (message) => {
+      const overlay = document.getElementById('title');
+      if (!overlay || overlay.dataset.ready === '1') return;
+      overlay.style.display = 'flex';
+      overlay.innerHTML = '<div style="max-width:560px;padding:28px;color:#fff;font:16px system-ui;text-align:center">' +
+        '<h2 style="color:#ffb36b;margin-bottom:12px">OYUN YÜKLENEMEDİ</h2>' +
+        '<p style="line-height:1.6">Başlangıç dosyalarında bir hata oluştu. Sayfayı yenileyin. Sorun devam ederse hata bilgisini geliştiriciye iletin.</p>' +
+        '<pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:14px;color:#ffc9a8;font-size:12px">' +
+        String(message || 'Bilinmeyen başlangıç hatası').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) +
+        '</pre><button onclick="location.reload()" style="margin-top:18px;padding:12px 24px;border:0;border-radius:8px;background:#ffcc33;color:#171717;font-weight:700">YENİDEN DENE</button></div>';
+    };
+    window.addEventListener('error', event => {
+      if (event.target && event.target !== window) {
+        const target = event.target;
+        if (target.tagName === 'SCRIPT' && target.type === 'module') showBootError('Oyun modülü yüklenemedi: ' + (target.src || 'src/main.js'));
+        return;
+      }
+      showBootError(event.message || 'JavaScript başlangıç hatası');
+    }, true);
+    window.addEventListener('unhandledrejection', event => {
+      showBootError(event.reason?.message || event.reason || 'Başlangıç işlemi tamamlanamadı');
+    });
+  })();
+</script>
 <script type="importmap">
   {"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
 </script>
