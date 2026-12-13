@@ -171,7 +171,7 @@ export class BusinessManager {
       #ct-decor .actions button{font-size:13px}
       #ct-decor #ct-place{background:#b9873c;color:#182027}
       #ct-decor #ct-decor-close{background:#3b464c}
-      #ct-decor .note{font-size:12px;line-height:1.4;color:#aebbc0}
+      #ct-decor .note{font-size:12px;line-height:1.4;color:#aebbc0}#ct-decor:before{content:'＋';position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font:700 28px system-ui;color:#6ee7a8;text-shadow:0 1px 5px #000;pointer-events:none}
       @media(max-width:480px){#ct-decor{bottom:166px;padding:9px}#ct-decor .catalog{grid-template-columns:repeat(3,minmax(0,1fr))}}
     `;
     document.head.appendChild(style);
@@ -185,7 +185,7 @@ export class BusinessManager {
         <button type="button" id="ct-place">Yerleştir</button>
         <button type="button" id="ct-undo">Son eşyayı kaldır</button>
       </div>
-      <div class="note" id="ct-decor-note">Eşya seç, odada duracağın yere yürü ve Yerleştir'e bas.</div>
+      <div class="note" id="ct-decor-note">Eşya seç; kameranın ortasındaki nişangâhı zeminde istediğin noktaya getir. Uygun yerleşimi onayla.</div>
       <button type="button" id="ct-decor-close">Dekorasyon modunu kapat</button>`;
     document.body.appendChild(this.decorPanel);
     const catalog = this.decorPanel.querySelector('.catalog');
@@ -337,7 +337,7 @@ export class BusinessManager {
       this.decorNote('Önce katalogdan eşya seç.');
       return;
     }
-    const placement = this.interior.getPlacement(this.decorSelection, this.decorRotation);
+    const placement = this.interior.getAimPlacement(this.decorSelection, this.decorRotation);
     if (!placement.ok) {
       this.decorNote(placement.reason);
       return;
