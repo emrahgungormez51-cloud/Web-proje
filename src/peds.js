@@ -4,7 +4,7 @@
 // downed characters tumble and fade in a dust poof — no gore.
 import * as THREE from 'three';
 import { pick, chance, range } from './rng.js';
-import { createAnimatedHuman } from './character-assets.js';
+import { createAnimatedHuman } from './character-assets.js?v=202612131220';
 
 const SKIN = [0xd9a98c, 0xc48a66, 0x8a5a3a, 0xefc9a8, 0x6e4428];
 const SHIRT = [0x3e6bb0, 0xb0413e, 0x4a7a4a, 0x8a7d5c, 0x7d5a96, 0xd8d5cc, 0x2f3438, 0xc7683a];
