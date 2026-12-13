@@ -546,12 +546,6 @@ export class BusinessManager {
     this.save();
   }
 }
- + item.price + '.');
-  }
-
-  toggleDecor() {
-    if (!this.interior) {
-      this.world.hud.toast('Dekorasyon için önce kendi kafene gir.');
       return;
     }
     if (this.decorPanel.style.display === 'flex') {
