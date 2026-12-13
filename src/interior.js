@@ -426,18 +426,22 @@ export class CafeInterior {
       }
       staff.position.set((i - (count - 1) / 2) * 0.95, 0, -3.55);
       this.group.add(staff);
-      this.staffMeshes.push({ group: staff, arms, phase: i * 1.7 });
+      const staffRecord = { group: staff, arms, phase: i * 1.7, fallbackParts: [...staff.children], animatedHuman: null };
+      this.staffMeshes.push(staffRecord);
+      createAnimatedHuman(3 + i, 1.78).then(human => {
+        if (!human || this.closed || !this.staffMeshes?.includes(staffRecord)) { human?.dispose(); return; }
+        for (const part of staffRecord.fallbackParts) part.visible = false;
+        staff.add(human.root);
+        staffRecord.animatedHuman = human;
+        human.play('idle', 0);
+      }).catch(error => console.warn('[CITY TYCOON] Staff model failed:', error));
     }
   }
 
   refreshStaff() {
     for (const staff of this.staffMeshes || []) {
       this.group.remove(staff.group);
-      staff.group.traverse((obj) => {
-        obj.geometry?.dispose?.();
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose?.());
-        else obj.material?.dispose?.();
-      });
+      staff.animatedHuman?.dispose();
     }
     this.buildStaff();
   }
@@ -577,6 +581,8 @@ export class CafeInterior {
     if (this.closed) return;
     for (const staff of this.staffMeshes || []) {
       staff.phase += dt * 1.5;
+      staff.animatedHuman?.play('idle');
+      staff.animatedHuman?.update(dt);
       staff.arms[0].rotation.x = Math.sin(staff.phase) * 0.12 - 0.12;
       staff.arms[1].rotation.x = Math.sin(staff.phase + 1.2) * 0.12 - 0.12;
     }
