@@ -114,6 +114,7 @@ titleEl.innerHTML = `
   ${best > 0 ? `<div class="best">Best run: $${Math.floor(best).toLocaleString('en-US')}</div>` : ''}
   <div class="foot">An original open-world homage. Not affiliated with any game publisher.
     · <a href="https://github.com/appleweiping/overdrive-city" target="_blank">source</a></div>`;
+titleEl.dataset.ready = '1';
 titleEl.querySelector('.start').addEventListener('click', () => {
   world.audio.init();
   titleEl.style.display = 'none';
