@@ -6,6 +6,7 @@ const mat = (color, roughness = 0.82) => new THREE.MeshLambertMaterial({ color }
 
 function box(group, width, height, depth, x, y, z, material) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+  mesh.userData.cameraBlocker = material?.name === 'interior-wall';
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -76,6 +77,8 @@ export class CafeInterior {
     this.cameraBounds = { minX: -6.35, maxX: 6.35, minZ: -8.35, maxZ: 8.25, minY: 1.2, maxY: 4.95 };
     world.scene.add(this.group);
     this.buildRoom();
+    this.cameraBlockers = [];
+    this.group.traverse((object) => { if (object.isMesh && object.userData.cameraBlocker) this.cameraBlockers.push(object); });
     this.loadVisualAssets();
     this.furniture = new Map();
     this.record.staffCount = Number.isInteger(this.record.staffCount) ? this.record.staffCount : 0;
@@ -146,6 +149,7 @@ export class CafeInterior {
     const g = this.group;
     const floor = surfaceMaterial('tile', '#a89b87', 0.52);
     const wall = surfaceMaterial('plaster', '#e8dfcc', 0.92);
+    wall.name = 'interior-wall';
     const wood = surfaceMaterial('wood', '#79553a', 0.62);
     const dark = new THREE.MeshStandardMaterial({ color: 0x252a2d, roughness: 0.42 });
     const metal = new THREE.MeshStandardMaterial({ color: 0x59636b, metalness: 0.72, roughness: 0.3 });
@@ -420,42 +424,39 @@ export class CafeInterior {
     for (const item of items) this.addDecoration(item);
   }
 
-  getPlacement(itemId, rotation = 0) {
+  getPlacement(itemId, rotation = 0, target = null) {
     const item = DECOR_CATALOG.find((entry) => entry.id === itemId);
     if (!item) return { ok: false, reason: 'Bilinmeyen eşya.' };
-    const p = this.world.player.pos;
-    const heading = this.world.player.heading;
-    const cameraHeading = this.world.player.camYaw + Math.PI;
-    const directions = [heading, cameraHeading, heading + Math.PI / 2, heading - Math.PI / 2,
-      heading + Math.PI, 0, Math.PI / 2, Math.PI, Math.PI * 1.5];
-    const candidates = [];
-    for (const angle of directions) {
-      for (const distance of [1.55, 2.05, 2.55, 3.05]) {
-        candidates.push({ x: p.x + Math.sin(angle) * distance, z: p.z + Math.cos(angle) * distance });
-      }
+    if (!target || !Number.isFinite(target.x) || !Number.isFinite(target.z))
+      return { ok: false, reason: 'Yerleştirme noktasını ekranın ortasındaki nişangâhla seç.' };
+    const x = target.x, z = target.z;
+    const margin = Math.max(0.48, item.radius * 0.72);
+    if (x < -6.35 + margin || x > 6.35 - margin || z < -8.1 + margin || z > 7.1 - margin)
+      return { ok: false, reason: 'Bu nokta duvara veya girişe çok yakın.' };
+    if (Math.abs(x) < 2.9 + item.radius * 0.55 && Math.abs(z + 2.15) < 0.72 + item.radius * 0.55)
+      return { ok: false, reason: 'Kasa tezgâhının önü boş kalmalı.' };
+    if (Math.abs(x + 5.8) < 0.9 + item.radius * 0.55 && Math.abs(z + 0.6) < 0.6 + item.radius * 0.55)
+      return { ok: false, reason: 'Rafın önü kapatılamaz.' };
+    for (const [tx, tz] of [[4.1, -5.8], [4.1, 0.4]]) {
+      if (Math.hypot(x - tx, z - tz) < item.radius + 1.15)
+        return { ok: false, reason: 'Mevcut masa ve sandalyelerle çakışıyor.' };
     }
-    const occupied = (x, z) => {
-      if (x < -5.7 + item.radius * 0.35 || x > 5.7 - item.radius * 0.35 ||
-          z < -7.4 + item.radius * 0.35 || z > 6.6 - item.radius * 0.35) return 'Eşya duvara veya girişe çok yakın.';
-      if (Math.abs(x) < 3.0 + item.radius * 0.7 && Math.abs(z + 2.15) < 1.05 + item.radius * 0.7)
-        return 'Kasa tezgâhının önünü kapatamazsın.';
-      if (Math.abs(x + 5.8) < 0.95 + item.radius * 0.7 && Math.abs(z + 0.6) < 0.65 + item.radius * 0.7)
-        return 'Depo rafının önünü kapatamazsın.';
-      for (const [tx, tz] of [[4.1, -5.8], [4.1, 0.4]]) {
-        if (Math.hypot(x - tx, z - tz) < item.radius + 1.15) return 'Mevcut masa ve sandalyelerin alanı dolu.';
-      }
-      for (const placed of this.record.decorations || []) {
-        const other = DECOR_CATALOG.find((entry) => entry.id === placed.itemId);
-        if (Math.hypot(x - placed.x, z - placed.z) < item.radius + (other?.radius || 0.5) + 0.2)
-          return 'Bu konumda başka bir eşya var.';
-      }
-      return '';
-    };
-    for (const candidate of candidates) {
-      const reason = occupied(candidate.x, candidate.z);
-      if (!reason) return { ok: true, ...candidate, rotation: ((rotation % 4) + 4) % 4 * Math.PI / 2 };
+    for (const placed of this.record.decorations || []) {
+      const other = DECOR_CATALOG.find((entry) => entry.id === placed.itemId);
+      if (Math.hypot(x - placed.x, z - placed.z) < item.radius + (other?.radius || 0.5) + 0.2)
+        return { ok: false, reason: 'Bu konumda başka bir eşya var.' };
     }
-    return { ok: false, reason: 'Yakınında boş alan bulunamadı. Biraz daha açık bir yere geç.' };
+    return { ok: true, x, z, rotation: ((rotation % 4) + 4) % 4 * Math.PI / 2 };
+  }
+
+  getAimPlacement(itemId, rotation = 0) {
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(0, -0.18), this.world.camera);
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const point = new THREE.Vector3();
+    if (!raycaster.ray.intersectPlane(floor, point))
+      return { ok: false, reason: 'Zemin üzerinde bir yer seç.' };
+    return this.getPlacement(itemId, rotation, { x: point.x, z: point.z });
   }
 
   addDecoration(item) {
