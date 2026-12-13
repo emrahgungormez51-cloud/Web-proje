@@ -18,7 +18,7 @@ import { Police } from './police.js';
 import { Weapons } from './weapons.js';
 import { Missions } from './missions.js';
 import { resolveVehicleCollisions } from './vehicle.js';
-import { BusinessManager } from './business.js';
+import { BusinessManager } from './business.js?v=202612131115';
 
 const STEP = 1 / 60;
 
