@@ -29,14 +29,14 @@ export function buildCityMeshes(city) {
   groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   groundGeo.computeVertexNormals();
   const ground = new THREE.Mesh(groundGeo,
-    new THREE.MeshLambertMaterial({ vertexColors: true }));
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.0 }));
   ground.receiveShadow = true;
   group.add(ground);
 
   // ---- pedestrian paving: visible stone joints and raised road curbs ----
   const sidewalkGeo = new THREE.PlaneGeometry(TILE, TILE).rotateX(-Math.PI / 2);
-  const sidewalkMat = new THREE.MeshLambertMaterial({
-    map: makeSidewalkTexture(), color: 0xffffff, transparent: false,
+  const sidewalkMat = new THREE.MeshStandardMaterial({
+    map: makeSidewalkTexture(), color: 0xffffff, roughness: 0.88, metalness: 0.0, transparent: false,
   });
   const sidewalkMesh = new THREE.InstancedMesh(sidewalkGeo, sidewalkMat, city.sidewalkTiles.length);
   const sidewalkMatrix = new THREE.Matrix4();
@@ -113,7 +113,7 @@ export function buildCityMeshes(city) {
   // roof caps in a darker shade give silhouettes a "cornice" line
   const roofGeo = new THREE.BoxGeometry(1, 1, 1);
   const roofMesh = new THREE.InstancedMesh(roofGeo,
-    new THREE.MeshLambertMaterial({ color: 0x2e3238 }), city.buildings.length);
+    new THREE.MeshStandardMaterial({ color: 0x2e3238, roughness: 0.82, metalness: 0.04 }), city.buildings.length);
   city.buildings.forEach((b, i) => {
     m4.compose(p.set(b.x, b.h + 0.35, b.z), q.identity(), s.set(b.w * 0.94, 0.7, b.d * 0.94));
     roofMesh.setMatrixAt(i, m4);
