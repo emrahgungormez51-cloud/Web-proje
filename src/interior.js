@@ -45,9 +45,12 @@ export class CafeInterior {
     world.player.mesh.visible = true;
     world.player.pos.set(0, 0, 5.6);
     world.player.heading = Math.PI;
-    world.player.camYaw = 0;
-    world.player.camPitch = 0.22;
-    world.player.camDist = 5.3;
+    // Face the camera into the cafe, not out through the front facade.
+    world.player.camYaw = Math.PI;
+    world.player.camPitch = 0.12;
+    world.player.camDist = 4.2;
+    world.camera.position.set(0, 3.1, 0.2);
+    world.camera.lookAt(world.player.pos.x, 1.5, world.player.pos.z);
   }
 
   buildRoom() {
