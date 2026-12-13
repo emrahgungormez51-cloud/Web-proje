@@ -318,7 +318,7 @@ export class BusinessManager {
       button.classList.toggle('selected', button.dataset.item === itemId);
     }
     const item = DECOR_CATALOG.find((entry) => entry.id === itemId);
-    this.decorNote(item.label + ' seçildi. Nişangâhı zeminde istediğin yere getir; yeşil önizleme uygundur. Ücret: 
+    this.decorNote(item.label + ' seçildi. Nişangâhı zeminde istediğin yere getir. Fiyat: $' + item.price + '.');
   }
 
   toggleDecor() {
