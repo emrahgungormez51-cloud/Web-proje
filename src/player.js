@@ -190,8 +190,15 @@ export class Player {
     // pull the camera in if a building is between it and the player
     let fx3 = cx - this.pos.x, fz3 = cz - this.pos.z;
     const cdist = Math.hypot(fx3, fz3) || 1;
-    const wallD = w.inInterior ? cdist : w.city.rayWallDist(this.pos.x, this.pos.z, fx3 / cdist, fz3 / cdist, cdist);
-    const k = wallD < cdist ? Math.max(0.25, wallD / cdist) : 1;
+    let wallD = w.inInterior ? cdist : w.city.rayWallDist(this.pos.x, this.pos.z, fx3 / cdist, fz3 / cdist, cdist);
+    if (w.inInterior && w.interior?.cameraBlockers?.length) {
+      const target = new THREE.Vector3(this.pos.x, 1.5, this.pos.z);
+      const desired = new THREE.Vector3(cx, cy, cz);
+      const ray = new THREE.Raycaster(target, desired.clone().sub(target).normalize(), 0.08, cdist);
+      const hits = ray.intersectObjects(w.interior.cameraBlockers, false);
+      if (hits.length) wallD = Math.min(wallD, Math.max(0.45, hits[0].distance - 0.28));
+    }
+    const k = wallD < cdist ? Math.max(0.12, wallD / cdist) : 1;
 
     const cam = w.camera;
     let tx = this.pos.x + fx3 * k, tz = this.pos.z + fz3 * k;
