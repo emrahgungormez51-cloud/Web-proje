@@ -19,3 +19,11 @@ All bundled models below are from Kenney's CC0 1.0 packs. They may be modified a
 | packs/food-kit/cupcake.glb | Cupcake | Food Kit | https://kenney.nl/assets/food-kit | CC0-1.0 | 2cb82f36c8dee96276d0d1648cebe2432a2ba0c2 |
 
 Credit is not required by CC0, but CITY TYCOON retains these source references for provenance. The project does not claim authorship of these models.
+
+## Runtime character library
+
+| Runtime module | Source | Model/license policy | Integration |
+|---|---|---|---|
+| `src/character-assets.js` | https://gobkit.com/api/free and https://gobkit.com/api/pick?n=16 | Rigged human GLB entries are accepted only when the live manifest marks them `rigged`; Gobkit's free library is declared CC0 1.0. No character binaries are vendored yet; they are fetched at runtime. | GLTFLoader + SkeletonUtils.clone + independent AnimationMixer per actor. A local primitive fallback remains if the catalogue or a model cannot be fetched. |
+
+Production follow-up: vendor the selected GLB files and their CC0 license/metadata into `godot/assets/` so deployed sessions do not depend on a third-party host. The current runtime loader deliberately does not claim photorealism: the available free human pack is stylized low-poly, but it is rigged and animated.
