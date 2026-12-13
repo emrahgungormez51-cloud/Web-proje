@@ -12,6 +12,45 @@ function box(group, width, height, depth, x, y, z, material) {
   return mesh;
 }
 
+function surfaceMaterial(kind, base, roughness = 0.78) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 512, 512);
+  if (kind === 'wood') {
+    for (let y = 0; y < 512; y += 5) {
+      const shade = 18 + Math.floor((Math.sin(y * 0.09) + 1) * 7);
+      ctx.strokeStyle = 'rgba(38,22,12,' + (0.08 + shade / 500) + ')';
+      ctx.lineWidth = 1 + (y % 13) * 0.08;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(130, y - 3, 340, y + 4, 512, y); ctx.stroke();
+    }
+    for (let x = 90; x < 512; x += 170) {
+      ctx.strokeStyle = 'rgba(35,20,12,.22)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+    }
+  } else if (kind === 'tile') {
+    ctx.strokeStyle = 'rgba(50,55,58,.22)'; ctx.lineWidth = 3;
+    for (let x = 0; x <= 512; x += 128) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); }
+    for (let y = 0; y <= 512; y += 128) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke(); }
+    for (let y = 0; y < 512; y += 128) for (let x = 0; x < 512; x += 128) {
+      ctx.fillStyle = 'rgba(255,255,255,.035)'; ctx.fillRect(x + 4, y + 4, 120, 120);
+    }
+  } else {
+    for (let i = 0; i < 1700; i++) {
+      const x = (i * 73) % 512, y = (i * 137) % 512;
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(45,40,34,.025)';
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return new THREE.MeshStandardMaterial({ map: texture, color: 0xffffff, roughness, metalness: kind === 'tile' ? 0.04 : 0.0 });
+}
+
 export class CafeInterior {
   constructor(world, property, record, onChange) {
     this.world = world;
@@ -55,8 +94,12 @@ export class CafeInterior {
 
   buildRoom() {
     const g = this.group;
-    const floor = mat(0x9b8a73), wall = mat(0xe8dfcc), dark = mat(0x30343a);
-    const wood = mat(0x79553a), metal = mat(0x59636b), glass = new THREE.MeshLambertMaterial({ color: 0x8bb7ca, transparent: true, opacity: 0.34 });
+    const floor = surfaceMaterial('tile', '#a89b87', 0.52);
+    const wall = surfaceMaterial('plaster', '#e8dfcc', 0.92);
+    const wood = surfaceMaterial('wood', '#79553a', 0.62);
+    const dark = new THREE.MeshStandardMaterial({ color: 0x252a2d, roughness: 0.42 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0x59636b, metalness: 0.72, roughness: 0.3 });
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0x9ac7d7, transparent: true, opacity: 0.28, roughness: 0.08, metalness: 0.08, transmission: 0.35, side: THREE.DoubleSide });
     box(g, 14, 0.25, 18, 0, -0.18, 0, floor);
     box(g, 14, 5.6, 0.25, 0, 2.62, -9, wall);
     box(g, 0.25, 5.6, 18, -7, 2.62, 0, wall);
@@ -73,6 +116,10 @@ export class CafeInterior {
 
     // Service counter and a recognizable cash register.
     box(g, 5.2, 1.05, 0.95, 0, 0.52, -2.15, wood);
+    box(g, 5.34, 0.12, 1.04, 0, 1.11, -2.15, new THREE.MeshStandardMaterial({ color: 0x252c31, roughness: 0.24, metalness: 0.16 }));
+    for (let x = -2.25; x <= 2.25; x += 0.75) {
+      box(g, 0.025, 0.82, 0.018, x, 0.5, -1.665, mat(0xb18a5d));
+    }
     box(g, 1.0, 0.34, 0.7, 0.65, 1.2, -2.12, dark);
     box(g, 0.48, 0.12, 0.34, 0.65, 1.43, -2.12, metal);
     box(g, 0.32, 0.2, 0.3, 0.65, 1.38, -2.12, mat(0x65a6b5));
@@ -90,6 +137,30 @@ export class CafeInterior {
       leg.position.set(x, 0.42, z); g.add(leg);
       for (const side of [-1, 1]) box(g, 0.62, 0.12, 0.62, x + side * 1.18, 0.58, z, wood);
     }
+    // Interior finish: framed menu board, wall trim, pendant lamps and window mullions.
+    box(g, 0.08, 0.16, 17.6, -6.82, 0.12, 0, mat(0x8a6549));
+    box(g, 0.08, 0.16, 17.6, 6.82, 0.12, 0, mat(0x8a6549));
+    box(g, 3.2, 1.55, 0.12, -3.35, 3.15, -8.82, dark);
+    box(g, 3.02, 1.37, 0.04, -3.35, 3.15, -8.73, mat(0x1c292d));
+    this.makeSign('COFFEE  •  FRESH DAILY', -3.35, 3.2, -8.68, 0);
+    for (const x of [-4.8, -1.9, 1.9, 4.8]) {
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.62, 6), metal);
+      cable.position.set(x, 4.98, -0.8); g.add(cable);
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.36, 0.22, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x303b40, metalness: 0.6, roughness: 0.28, side: THREE.DoubleSide }));
+      shade.position.set(x, 4.65, -0.8); g.add(shade);
+      const bulb = new THREE.PointLight(0xffd29a, 16, 7, 2);
+      bulb.position.set(x, 4.42, -0.8); g.add(bulb);
+    }
+    // A coffee display with glass shelves and warm accent strips.
+    for (let y = 0.65; y < 2.35; y += 0.56) {
+      box(g, 1.28, 0.035, 0.68, -5.8, y, -0.18, glass);
+      box(g, 1.25, 0.025, 0.035, -5.8, y + 0.04, 0.18, mat(0xd5a35b));
+    }
+    for (let x = -2.7; x <= -1.8; x += 0.3) {
+      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.24, 12), new THREE.MeshPhysicalMaterial({ color: 0x9ac4c8, transparent: true, opacity: 0.58, roughness: 0.12 }));
+      jar.position.set(x, 2.05, -2.55); g.add(jar);
+    }
+
     // A clean ceiling, warm light and ambient fill.
     box(g, 13.7, 0.18, 17.7, 0, 5.5, 0, mat(0xd4c8b4));
     const ambient = new THREE.AmbientLight(0xffe6c2, 1.6);
