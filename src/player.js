@@ -194,8 +194,14 @@ export class Player {
     const k = wallD < cdist ? Math.max(0.25, wallD / cdist) : 1;
 
     const cam = w.camera;
-    const tx = this.pos.x + fx3 * k, tz = this.pos.z + fz3 * k;
-    const ty = Math.max(1.2, cfg.CAM_HEIGHT + Math.sin(pitch) * cd * k);
+    let tx = this.pos.x + fx3 * k, tz = this.pos.z + fz3 * k;
+    let ty = Math.max(1.2, cfg.CAM_HEIGHT + Math.sin(pitch) * cd * k);
+    if (w.inInterior && w.interior?.cameraBounds) {
+      const b = w.interior.cameraBounds;
+      tx = THREE.MathUtils.clamp(tx, b.minX, b.maxX);
+      tz = THREE.MathUtils.clamp(tz, b.minZ, b.maxZ);
+      ty = THREE.MathUtils.clamp(ty, b.minY, b.maxY);
+    }
     const lerp = 1 - Math.exp(-cfg.CAM_LERP * dt);
     cam.position.x += (tx - cam.position.x) * lerp;
     cam.position.y += (ty - cam.position.y) * lerp;
