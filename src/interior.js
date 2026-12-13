@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CAFE, DECOR_CATALOG, applySale, applyRestock } from './business-model.js';
 
 const mat = (color, roughness = 0.82) => new THREE.MeshLambertMaterial({ color });
@@ -75,6 +76,7 @@ export class CafeInterior {
     this.cameraBounds = { minX: -6.35, maxX: 6.35, minZ: -8.35, maxZ: 8.25, minY: 1.2, maxY: 4.95 };
     world.scene.add(this.group);
     this.buildRoom();
+    this.loadVisualAssets();
     this.furniture = new Map();
     this.record.staffCount = Number.isInteger(this.record.staffCount) ? this.record.staffCount : 0;
     this.loadDecorations();
@@ -90,6 +92,54 @@ export class CafeInterior {
     world.player.camDist = 4.2;
     world.camera.position.set(0, 3.1, 0.2);
     world.camera.lookAt(world.player.pos.x, 1.5, world.player.pos.z);
+  }
+
+  async loadVisualAssets() {
+    const loader = new GLTFLoader();
+    const root = new URL('../godot/assets/kenney/packs/', import.meta.url);
+    const load = async (path, height, x, z, rotation = 0) => {
+      try {
+        const gltf = await loader.loadAsync(new URL(path, root).href);
+        if (this.closed) {
+          gltf.scene.traverse((o) => { o.geometry?.dispose?.(); });
+          return null;
+        }
+        const model = gltf.scene;
+        const bounds = new THREE.Box3().setFromObject(model);
+        const size = bounds.getSize(new THREE.Vector3());
+        if (!Number.isFinite(size.y) || size.y < 0.001) throw new Error('Model ölçüsü geçersiz: ' + path);
+        model.scale.setScalar(height / size.y);
+        model.rotation.y = rotation;
+        const scaled = new THREE.Box3().setFromObject(model);
+        model.position.set(x, -scaled.min.y, z);
+        model.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+            if (o.material) {
+              o.material.roughness = Math.max(0.35, o.material.roughness ?? 0.7);
+              o.material.envMapIntensity = 0.8;
+            }
+          }
+        });
+        this.group.add(model);
+        return model;
+      } catch (error) {
+        console.warn('[CITY TYCOON] 3D asset yüklenemedi:', path, error);
+        return null;
+      }
+    };
+    const tables = [[4.1, -5.8], [4.1, 0.4]];
+    for (let i = 0; i < tables.length; i++) {
+      const [x, z] = tables[i];
+      const table = await load('furniture-kit/table.glb', 0.92, x, z);
+      if (table && this.tableFallbacks?.[i]) this.tableFallbacks[i].visible = false;
+      for (const side of [-1, 1]) {
+        await load('furniture-kit/chairmoderncushion.glb', 0.92, x + side * 1.18, z + 0.05, side < 0 ? Math.PI / 2 : -Math.PI / 2);
+      }
+      await load('food-kit/cup-coffee.glb', 0.18, x + 0.24, z, 0);
+      await load('food-kit/cupcake.glb', 0.2, x - 0.22, z + 0.04, 0);
+    }
   }
 
   buildRoom() {
@@ -130,12 +180,17 @@ export class CafeInterior {
     box(g, 1.2, 2.5, 0.7, -5.8, 1.25, -0.6, wood);
     for (let y = 0.55; y < 2.4; y += 0.62) box(g, 1.25, 0.09, 0.76, -5.8, y, -0.6, dark);
     // Customer tables and chairs.
+    this.tableFallbacks = [];
     for (const [x, z] of [[4.1, -5.8], [4.1, 0.4]]) {
+      const fallback = new THREE.Group();
       const top = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.12, 18), wood);
-      top.position.set(x, 0.92, z); g.add(top);
+      top.position.set(0, 0.92, 0); fallback.add(top);
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.9, 8), metal);
-      leg.position.set(x, 0.42, z); g.add(leg);
-      for (const side of [-1, 1]) box(g, 0.62, 0.12, 0.62, x + side * 1.18, 0.58, z, wood);
+      leg.position.set(0, 0.42, 0); fallback.add(leg);
+      for (const side of [-1, 1]) box(fallback, 0.62, 0.12, 0.62, side * 1.18, 0.58, 0, wood);
+      fallback.position.set(x, 0, z);
+      g.add(fallback);
+      this.tableFallbacks.push(fallback);
     }
     // Interior finish: framed menu board, wall trim, pendant lamps and window mullions.
     box(g, 0.08, 0.16, 17.6, -6.82, 0.12, 0, mat(0x8a6549));
