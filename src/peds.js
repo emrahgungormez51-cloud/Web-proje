@@ -4,6 +4,7 @@
 // downed characters tumble and fade in a dust poof — no gore.
 import * as THREE from 'three';
 import { pick, chance, range } from './rng.js';
+import { createAnimatedHuman } from './character-assets.js';
 
 const SKIN = [0xd9a98c, 0xc48a66, 0x8a5a3a, 0xefc9a8, 0x6e4428];
 const SHIRT = [0x3e6bb0, 0xb0413e, 0x4a7a4a, 0x8a7d5c, 0x7d5a96, 0xd8d5cc, 0x2f3438, 0xc7683a];
@@ -96,7 +97,16 @@ export class Ped {
     if (this.armed) this.addGun(g);
     g.position.copy(this.pos);
     this.mesh = g;
+    this.fallbackParts = [...g.children];
     this.world.scene.add(g);
+    // Upgrade the placeholder immediately when the CC0 rigged human finishes loading.
+    createAnimatedHuman(this.id, 1.78).then(human => {
+      if (!human || this.remove || !this.mesh) { human?.dispose(); return; }
+      for (const part of this.fallbackParts) part.visible = false;
+      this.mesh.add(human.root);
+      this.animatedHuman = human;
+      human.play('idle', 0);
+    }).catch(error => console.warn('[CITY TYCOON] Pedestrian model failed:', error));
   }
 
   get armed() { return this.kind === 'cop' || this.kind === 'gang'; }
@@ -113,6 +123,8 @@ export class Ped {
     this.stateT -= dt;
 
     if (this.state === 'downed') {
+      this.animatedHuman?.play('dead');
+      this.animatedHuman?.update(dt);
       this.downT -= dt;
       this.mesh.rotation.x = -Math.PI / 2;
       this.mesh.position.y = 0.25;
@@ -156,7 +168,12 @@ export class Ped {
       this.pos.x = fixed.x; this.pos.z = fixed.z;
     }
 
-    // walk-cycle: swing limbs
+    if (this.animatedHuman) {
+      this.animatedHuman.play(this.speed > 3.5 ? 'run' : this.speed > 0.1 ? 'walk' : 'idle');
+      this.animatedHuman.update(dt);
+    }
+
+    // walk-cycle remains active only for the temporary fallback mesh.
     this.walkPhase += dt * this.speed * 2.4;
     const s = Math.sin(this.walkPhase) * Math.min(1, this.speed / 3) * 0.6;
     this.legL.rotation.x = s; this.legR.rotation.x = -s;
@@ -252,7 +269,7 @@ export class Ped {
     this.stateT = 20;
   }
 
-  dispose() { this.world.scene.remove(this.mesh); }
+  dispose() { this.animatedHuman?.dispose(); this.world.scene.remove(this.mesh); }
 }
 
 export class Peds {
