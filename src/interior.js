@@ -469,7 +469,8 @@ export class CafeInterior {
     const point = new THREE.Vector3();
     if (!raycaster.ray.intersectPlane(floor, point))
       return { ok: false, reason: 'Zemin üzerinde bir yer seç.' };
-    return this.getPlacement(itemId, rotation, { x: point.x, z: point.z });
+    const result = this.getPlacement(itemId, rotation, { x: point.x, z: point.z });
+    return { ...result, x: point.x, z: point.z };
   }
 
   setPlacementPreview(itemId, placement) {
